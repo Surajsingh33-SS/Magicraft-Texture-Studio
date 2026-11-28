@@ -692,7 +692,7 @@ async function syncToMagicraft() {
     status.textContent = 'Synced to Magicraft'
   } catch (error) {
     status.textContent = 'Sync failed'
-    alert('Could not sync to Magicraft. Start the game texture bridge first with: npm run texture-bridge\\n\\n' + error.message)
+    alert('Could not sync to Magicraft. Start the game texture bridge first with: npm run texture-bridge\n\n' + error.message)
   } finally {
     button.disabled = false
     button.innerHTML = 'Sync to Magicraft'
