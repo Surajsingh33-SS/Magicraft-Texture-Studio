@@ -402,7 +402,7 @@ document.querySelector('#block-type').addEventListener('change', event => {
 })
 
 document.querySelector('#import-image').addEventListener('click', () => document.querySelector('#image-input').click())
-// Image crop dialog: the user selects a square region before it is mapped to the face.
+// Image crop dialog: resize the fixed crop frame, and independently zoom/pan the photo beneath it.
 const cropDialog = document.createElement('div')
 cropDialog.className = 'crop-dialog'
 cropDialog.innerHTML = `
@@ -411,8 +411,9 @@ cropDialog.innerHTML = `
       <div><span class="eyebrow">IMAGE IMPORT</span><h2 id="crop-title">Choose the texture area</h2></div>
       <button class="icon-button" id="crop-close" type="button" aria-label="Close crop dialog">×</button>
     </header>
-    <p class="crop-instructions">Drag inside the square to move it. Drag outside the square to draw a new selection.</p>
+    <p class="crop-instructions">Drag the photo to reposition it. Drag a corner handle to resize the crop frame. Zoom changes the photo, not the frame.</p>
     <div class="crop-stage"><canvas id="crop-canvas" width="900" height="600"></canvas></div>
+    <div class="crop-zoom"><label for="crop-zoom-slider">PHOTO ZOOM</label><input id="crop-zoom-slider" type="range" min="100" max="400" value="100" step="1"><output id="crop-zoom-value">100%</output></div>
     <footer class="crop-footer">
       <span id="crop-dimensions">Square crop</span>
       <div><button class="button button-quiet" id="crop-cancel" type="button">Cancel</button><button class="button button-primary" id="crop-apply" type="button">Apply crop</button></div>
@@ -424,97 +425,137 @@ let cropImage = null
 let cropView = null
 let cropSelection = null
 let cropDrag = null
+let cropZoom = 1
 const cropCanvas = cropDialog.querySelector('#crop-canvas')
 const cropCtx = cropCanvas.getContext('2d')
+const cropHandleSize = 18
 
+function clampPhotoToFrame() {
+  if (!cropView || !cropSelection) return
+  const v = cropView, s = cropSelection
+  const minX = s.x + s.size - v.width
+  const maxX = s.x
+  const minY = s.y + s.size - v.height
+  const maxY = s.y
+  v.x = Math.max(minX, Math.min(v.x, maxX))
+  v.y = Math.max(minY, Math.min(v.y, maxY))
+}
 function drawCropPreview() {
   if (!cropImage || !cropView) return
   cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height)
   cropCtx.fillStyle = '#111419'
   cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height)
   cropCtx.drawImage(cropImage, cropView.x, cropView.y, cropView.width, cropView.height)
-  if (cropSelection) {
-    const s = cropSelection
-    cropCtx.fillStyle = 'rgba(0,0,0,.58)'
-    cropCtx.fillRect(cropView.x, cropView.y, cropView.width, cropView.height)
-    cropCtx.clearRect(s.x, s.y, s.size, s.size)
-    cropCtx.drawImage(cropImage,
-      (s.x - cropView.x) / cropView.scale, (s.y - cropView.y) / cropView.scale,
-      s.size / cropView.scale, s.size / cropView.scale,
-      s.x, s.y, s.size, s.size)
-    cropCtx.strokeStyle = '#c5ef7b'
-    cropCtx.lineWidth = 3
-    cropCtx.strokeRect(s.x + 1.5, s.y + 1.5, s.size - 3, s.size - 3)
-    cropCtx.fillStyle = '#c5ef7b'
-    cropCtx.fillRect(s.x + s.size - 10, s.y + s.size - 10, 10, 10)
-    cropDialog.querySelector('#crop-dimensions').textContent =
-      Math.round(s.size / cropView.scale) + ' × ' + Math.round(s.size / cropView.scale) + ' source pixels'
-  }
+  const s = cropSelection
+  cropCtx.fillStyle = 'rgba(0,0,0,.62)'
+  cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height)
+  cropCtx.clearRect(s.x, s.y, s.size, s.size)
+  cropCtx.drawImage(cropImage,
+    (s.x - cropView.x) / cropView.scale, (s.y - cropView.y) / cropView.scale,
+    s.size / cropView.scale, s.size / cropView.scale,
+    s.x, s.y, s.size, s.size)
+  cropCtx.strokeStyle = '#c5ef7b'
+  cropCtx.lineWidth = 3
+  cropCtx.strokeRect(s.x + 1.5, s.y + 1.5, s.size - 3, s.size - 3)
+  cropCtx.fillStyle = '#c5ef7b'
+  ;[[s.x,s.y],[s.x+s.size,s.y],[s.x,s.y+s.size],[s.x+s.size,s.y+s.size]].forEach(([x,y]) => {
+    cropCtx.fillRect(x - cropHandleSize/2, y - cropHandleSize/2, cropHandleSize, cropHandleSize)
+  })
+  cropDialog.querySelector('#crop-dimensions').textContent =
+    Math.round(s.size / cropView.scale) + ' × ' + Math.round(s.size / cropView.scale) + ' source pixels'
 }
-
 function openCropDialog(image) {
   cropImage = image
-  const scale = Math.min(cropCanvas.width / image.width, cropCanvas.height / image.height)
+  cropZoom = 1
+  const baseScale = Math.max(cropCanvas.width / image.width, cropCanvas.height / image.height)
+  const scale = baseScale
   const width = image.width * scale
   const height = image.height * scale
-  cropView = { x: (cropCanvas.width - width) / 2, y: (cropCanvas.height - height) / 2, width, height, scale }
-  const size = Math.min(width, height) * 0.8
-  cropSelection = { x: cropView.x + (width - size) / 2, y: cropView.y + (height - size) / 2, size }
+  cropSelection = { x: (cropCanvas.width - 420) / 2, y: (cropCanvas.height - 420) / 2, size: 420 }
+  cropView = { x: (cropCanvas.width - width) / 2, y: (cropCanvas.height - height) / 2, width, height, scale, baseScale }
+  cropDialog.querySelector('#crop-zoom-slider').value = '100'
+  cropDialog.querySelector('#crop-zoom-value').textContent = '100%'
+  clampPhotoToFrame()
   cropDialog.classList.add('is-open')
   drawCropPreview()
 }
-
 function closeCropDialog() {
   cropDialog.classList.remove('is-open')
   cropImage = null
   cropSelection = null
+  cropView = null
   cropDrag = null
 }
-
 function cropPoint(event) {
   const rect = cropCanvas.getBoundingClientRect()
-  return {
-    x: (event.clientX - rect.left) / rect.width * cropCanvas.width,
-    y: (event.clientY - rect.top) / rect.height * cropCanvas.height
-  }
+  return { x: (event.clientX - rect.left) / rect.width * cropCanvas.width, y: (event.clientY - rect.top) / rect.height * cropCanvas.height }
 }
-function clampCropSelection(selection) {
-  const maxSize = Math.min(cropView.width, cropView.height)
-  selection.size = Math.max(24, Math.min(selection.size, maxSize))
-  selection.x = Math.max(cropView.x, Math.min(selection.x, cropView.x + cropView.width - selection.size))
-  selection.y = Math.max(cropView.y, Math.min(selection.y, cropView.y + cropView.height - selection.size))
+function cropCornerAt(p) {
+  const s = cropSelection
+  const corners = [
+    { name: 'nw', x: s.x, y: s.y }, { name: 'ne', x: s.x+s.size, y: s.y },
+    { name: 'sw', x: s.x, y: s.y+s.size }, { name: 'se', x: s.x+s.size, y: s.y+s.size }
+  ]
+  return corners.find(c => Math.abs(p.x-c.x) <= cropHandleSize && Math.abs(p.y-c.y) <= cropHandleSize)?.name
 }
-
 cropCanvas.addEventListener('pointerdown', event => {
   if (!cropSelection || !cropView) return
   const p = cropPoint(event)
+  const corner = cropCornerAt(p)
   const s = cropSelection
-  const inside = p.x >= s.x && p.x <= s.x + s.size && p.y >= s.y && p.y <= s.y + s.size
-  cropDrag = inside
-    ? { mode: 'move', startX: p.x, startY: p.y, originalX: s.x, originalY: s.y }
-    : { mode: 'draw', startX: p.x, startY: p.y }
+  const inside = p.x >= s.x && p.x <= s.x+s.size && p.y >= s.y && p.y <= s.y+s.size
+  if (corner) {
+    cropDrag = { mode: 'resize', corner, startX: p.x, startY: p.y, original: { ...s } }
+  } else if (inside) {
+    cropDrag = { mode: 'photo', startX: p.x, startY: p.y, originalX: cropView.x, originalY: cropView.y }
+  } else {
+    cropDrag = { mode: 'photo', startX: p.x, startY: p.y, originalX: cropView.x, originalY: cropView.y }
+  }
   cropCanvas.setPointerCapture(event.pointerId)
 })
 cropCanvas.addEventListener('pointermove', event => {
-  if (!cropDrag || !cropSelection) return
-  const p = cropPoint(event)
-  const bounds = cropView
-  if (cropDrag.mode === 'move') {
-    cropSelection.x = cropDrag.originalX + p.x - cropDrag.startX
-    cropSelection.y = cropDrag.originalY + p.y - cropDrag.startY
+  if (!cropDrag || !cropSelection || !cropView) return
+  const p = cropPoint(event), d = cropDrag
+  if (d.mode === 'photo') {
+    cropView.x = d.originalX + p.x - d.startX
+    cropView.y = d.originalY + p.y - d.startY
+    clampPhotoToFrame()
   } else {
-    const maxSize = Math.min(bounds.width, bounds.height)
-    const size = Math.max(24, Math.min(Math.max(Math.abs(p.x - cropDrag.startX), Math.abs(p.y - cropDrag.startY)), maxSize))
+    const o = d.original
+    let size
+    if (d.corner === 'se') size = Math.max(48, Math.min(o.size + Math.max(p.x-d.startX,p.y-d.startY), 560))
+    if (d.corner === 'nw') size = Math.max(48, Math.min(o.size + Math.max(d.startX-p.x,d.startY-p.y), 560))
+    if (d.corner === 'ne') size = Math.max(48, Math.min(o.size + Math.max(p.x-d.startX,d.startY-p.y), 560))
+    if (d.corner === 'sw') size = Math.max(48, Math.min(o.size + Math.max(d.startX-p.x,p.y-d.startY), 560))
+    if (d.corner === 'se') { cropSelection.x=o.x; cropSelection.y=o.y }
+    if (d.corner === 'nw') { cropSelection.x=o.x+o.size-size; cropSelection.y=o.y+o.size-size }
+    if (d.corner === 'ne') { cropSelection.x=o.x; cropSelection.y=o.y+o.size-size }
+    if (d.corner === 'sw') { cropSelection.x=o.x+o.size-size; cropSelection.y=o.y }
     cropSelection.size = size
-    cropSelection.x = p.x < cropDrag.startX ? cropDrag.startX - size : cropDrag.startX
-    cropSelection.y = p.y < cropDrag.startY ? cropDrag.startY - size : cropDrag.startY
+    cropSelection.x = Math.max(0, Math.min(cropCanvas.width-size, cropSelection.x))
+    cropSelection.y = Math.max(0, Math.min(cropCanvas.height-size, cropSelection.y))
+    clampPhotoToFrame()
   }
-  clampCropSelection(cropSelection)
   drawCropPreview()
 })
 cropCanvas.addEventListener('pointerup', () => { cropDrag = null })
 cropCanvas.addEventListener('pointercancel', () => { cropDrag = null })
-
+cropDialog.querySelector('#crop-zoom-slider').addEventListener('input', event => {
+  if (!cropView) return
+  const nextZoom = Number(event.target.value) / 100
+  const centerX = cropView.x + cropView.width / 2
+  const centerY = cropView.y + cropView.height / 2
+  const ratio = nextZoom / cropZoom
+  cropView.width *= ratio
+  cropView.height *= ratio
+  cropView.scale *= ratio
+  cropView.x = centerX - cropView.width / 2
+  cropView.y = centerY - cropView.height / 2
+  cropZoom = nextZoom
+  clampPhotoToFrame()
+  cropDialog.querySelector('#crop-zoom-value').textContent = Math.round(cropZoom*100) + '%'
+  drawCropPreview()
+})
 cropDialog.querySelector('#crop-close').addEventListener('click', closeCropDialog)
 cropDialog.querySelector('#crop-cancel').addEventListener('click', closeCropDialog)
 cropDialog.addEventListener('click', event => { if (event.target === cropDialog) closeCropDialog() })
