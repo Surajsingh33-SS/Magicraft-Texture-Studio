@@ -78,7 +78,7 @@ app.innerHTML = `
         <button class="button button-quiet import-button" id="import-image">＋ Import image</button>
         <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp" hidden />
       </div>
-      <div class="editor-note"><span class="note-symbol">ⓘ</span> Imported images are fitted to the selected face. Face detection and manual crop controls are part of the next import milestone.</div>
+      <div class="editor-note"><span class="note-symbol">ⓘ</span> Import an image, then select the exact square region to place on this face.</div>
     </section>
 
     <aside class="right-panel">
@@ -402,23 +402,147 @@ document.querySelector('#block-type').addEventListener('change', event => {
 })
 
 document.querySelector('#import-image').addEventListener('click', () => document.querySelector('#image-input').click())
+// Image crop dialog: the user selects a square region before it is mapped to the face.
+const cropDialog = document.createElement('div')
+cropDialog.className = 'crop-dialog'
+cropDialog.innerHTML = `
+  <section class="crop-window" role="dialog" aria-modal="true" aria-labelledby="crop-title">
+    <header class="crop-header">
+      <div><span class="eyebrow">IMAGE IMPORT</span><h2 id="crop-title">Choose the texture area</h2></div>
+      <button class="icon-button" id="crop-close" type="button" aria-label="Close crop dialog">×</button>
+    </header>
+    <p class="crop-instructions">Drag inside the square to move it. Drag outside the square to draw a new selection.</p>
+    <div class="crop-stage"><canvas id="crop-canvas" width="900" height="600"></canvas></div>
+    <footer class="crop-footer">
+      <span id="crop-dimensions">Square crop</span>
+      <div><button class="button button-quiet" id="crop-cancel" type="button">Cancel</button><button class="button button-primary" id="crop-apply" type="button">Apply crop</button></div>
+    </footer>
+  </section>`
+document.body.appendChild(cropDialog)
+
+let cropImage = null
+let cropView = null
+let cropSelection = null
+let cropDrag = null
+const cropCanvas = cropDialog.querySelector('#crop-canvas')
+const cropCtx = cropCanvas.getContext('2d')
+
+function drawCropPreview() {
+  if (!cropImage || !cropView) return
+  cropCtx.clearRect(0, 0, cropCanvas.width, cropCanvas.height)
+  cropCtx.fillStyle = '#111419'
+  cropCtx.fillRect(0, 0, cropCanvas.width, cropCanvas.height)
+  cropCtx.drawImage(cropImage, cropView.x, cropView.y, cropView.width, cropView.height)
+  if (cropSelection) {
+    const s = cropSelection
+    cropCtx.fillStyle = 'rgba(0,0,0,.58)'
+    cropCtx.fillRect(cropView.x, cropView.y, cropView.width, cropView.height)
+    cropCtx.clearRect(s.x, s.y, s.size, s.size)
+    cropCtx.drawImage(cropImage,
+      (s.x - cropView.x) / cropView.scale, (s.y - cropView.y) / cropView.scale,
+      s.size / cropView.scale, s.size / cropView.scale,
+      s.x, s.y, s.size, s.size)
+    cropCtx.strokeStyle = '#c5ef7b'
+    cropCtx.lineWidth = 3
+    cropCtx.strokeRect(s.x + 1.5, s.y + 1.5, s.size - 3, s.size - 3)
+    cropCtx.fillStyle = '#c5ef7b'
+    cropCtx.fillRect(s.x + s.size - 10, s.y + s.size - 10, 10, 10)
+    cropDialog.querySelector('#crop-dimensions').textContent =
+      Math.round(s.size / cropView.scale) + ' × ' + Math.round(s.size / cropView.scale) + ' source pixels'
+  }
+}
+
+function openCropDialog(image) {
+  cropImage = image
+  const scale = Math.min(cropCanvas.width / image.width, cropCanvas.height / image.height)
+  const width = image.width * scale
+  const height = image.height * scale
+  cropView = { x: (cropCanvas.width - width) / 2, y: (cropCanvas.height - height) / 2, width, height, scale }
+  const size = Math.min(width, height) * 0.8
+  cropSelection = { x: cropView.x + (width - size) / 2, y: cropView.y + (height - size) / 2, size }
+  cropDialog.classList.add('is-open')
+  drawCropPreview()
+}
+
+function closeCropDialog() {
+  cropDialog.classList.remove('is-open')
+  cropImage = null
+  cropSelection = null
+  cropDrag = null
+}
+
+function cropPoint(event) {
+  const rect = cropCanvas.getBoundingClientRect()
+  return {
+    x: (event.clientX - rect.left) / rect.width * cropCanvas.width,
+    y: (event.clientY - rect.top) / rect.height * cropCanvas.height
+  }
+}
+function clampCropSelection(selection) {
+  const maxSize = Math.min(cropView.width, cropView.height)
+  selection.size = Math.max(24, Math.min(selection.size, maxSize))
+  selection.x = Math.max(cropView.x, Math.min(selection.x, cropView.x + cropView.width - selection.size))
+  selection.y = Math.max(cropView.y, Math.min(selection.y, cropView.y + cropView.height - selection.size))
+}
+
+cropCanvas.addEventListener('pointerdown', event => {
+  if (!cropSelection || !cropView) return
+  const p = cropPoint(event)
+  const s = cropSelection
+  const inside = p.x >= s.x && p.x <= s.x + s.size && p.y >= s.y && p.y <= s.y + s.size
+  cropDrag = inside
+    ? { mode: 'move', startX: p.x, startY: p.y, originalX: s.x, originalY: s.y }
+    : { mode: 'draw', startX: p.x, startY: p.y }
+  cropCanvas.setPointerCapture(event.pointerId)
+})
+cropCanvas.addEventListener('pointermove', event => {
+  if (!cropDrag || !cropSelection) return
+  const p = cropPoint(event)
+  const bounds = cropView
+  if (cropDrag.mode === 'move') {
+    cropSelection.x = cropDrag.originalX + p.x - cropDrag.startX
+    cropSelection.y = cropDrag.originalY + p.y - cropDrag.startY
+  } else {
+    const maxSize = Math.min(bounds.width, bounds.height)
+    const size = Math.max(24, Math.min(Math.max(Math.abs(p.x - cropDrag.startX), Math.abs(p.y - cropDrag.startY)), maxSize))
+    cropSelection.size = size
+    cropSelection.x = p.x < cropDrag.startX ? cropDrag.startX - size : cropDrag.startX
+    cropSelection.y = p.y < cropDrag.startY ? cropDrag.startY - size : cropDrag.startY
+  }
+  clampCropSelection(cropSelection)
+  drawCropPreview()
+})
+cropCanvas.addEventListener('pointerup', () => { cropDrag = null })
+cropCanvas.addEventListener('pointercancel', () => { cropDrag = null })
+
+cropDialog.querySelector('#crop-close').addEventListener('click', closeCropDialog)
+cropDialog.querySelector('#crop-cancel').addEventListener('click', closeCropDialog)
+cropDialog.addEventListener('click', event => { if (event.target === cropDialog) closeCropDialog() })
+cropDialog.querySelector('#crop-apply').addEventListener('click', () => {
+  if (!cropImage || !cropSelection || !cropView) return
+  const s = cropSelection
+  const sourceX = (s.x - cropView.x) / cropView.scale
+  const sourceY = (s.y - cropView.y) / cropView.scale
+  const sourceSize = s.size / cropView.scale
+  pushHistory()
+  const canvas = groupCanvases[activeGroup()]
+  const ctx = canvas.getContext('2d')
+  ctx.clearRect(0, 0, resolution, resolution)
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(cropImage, sourceX, sourceY, sourceSize, sourceSize, 0, 0, resolution, resolution)
+  closeCropDialog()
+  renderAll()
+  document.querySelector('#save-status').textContent = 'Unsaved changes'
+})
+
 document.querySelector('#image-input').addEventListener('change', event => {
   const file = event.target.files?.[0]
   if (!file) return
   const url = URL.createObjectURL(file)
   const image = new Image()
   image.onload = () => {
-    pushHistory()
-    const canvas = groupCanvases[activeGroup()]
-    const ctx = canvas.getContext('2d')
-    ctx.clearRect(0, 0, resolution, resolution)
-    const scale = Math.min(resolution / image.width, resolution / image.height)
-    const width = Math.max(1, Math.round(image.width * scale))
-    const height = Math.max(1, Math.round(image.height * scale))
-    ctx.imageSmoothingEnabled = false
-    ctx.drawImage(image, Math.floor((resolution - width) / 2), Math.floor((resolution - height) / 2), width, height)
     URL.revokeObjectURL(url)
-    renderAll()
+    openCropDialog(image)
     event.target.value = ''
   }
   image.onerror = () => { URL.revokeObjectURL(url); alert('That image could not be opened.') }
