@@ -14,6 +14,7 @@ app.innerHTML = `
     <div class="top-actions">
       <button class="button button-quiet" id="open-project">Open</button>
       <button class="button button-quiet" id="save-project">Save project</button>
+      <button class="button button-primary" id="sync-game">Sync to Magicraft</button>
       <button class="button button-primary" id="export-all">Export textures <span aria-hidden="true">↗</span></button>
     </div>
   </header>
@@ -23,6 +24,21 @@ app.innerHTML = `
       <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Block setup</h2></div><span class="panel-icon">▦</span></div>
       <label class="field-label" for="block-name">Block name</label>
       <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
+      <label class="field-label" for="game-block-id">Magicraft block identity</label>
+      <select class="select-input" id="game-block-id">
+        <option value="grass">Grass</option><option value="dirt">Dirt</option><option value="stone">Stone</option>
+        <option value="oak_log">Oak Log</option><option value="leaf">Leaves</option><option value="oak_planks">Oak Planks</option>
+        <option value="spruce_log">Spruce Log</option><option value="spruce_planks">Spruce Planks</option>
+        <option value="birch_log">Birch Log</option><option value="birch_planks">Birch Planks</option>
+        <option value="jungle_log">Jungle Log</option><option value="jungle_planks">Jungle Planks</option>
+        <option value="acacia_log">Acacia Log</option><option value="acacia_planks">Acacia Planks</option>
+        <option value="dark_oak_log">Dark Oak Log</option><option value="dark_oak_planks">Dark Oak Planks</option>
+        <option value="mangrove_log">Mangrove Log</option><option value="mangrove_planks">Mangrove Planks</option>
+        <option value="cherry_log">Cherry Log</option><option value="cherry_planks">Cherry Planks</option>
+        <option value="pale_oak_log">Pale Oak Log</option><option value="pale_oak_planks">Pale Oak Planks</option>
+        <option value="crimson_log">Crimson Log</option><option value="crimson_planks">Crimson Planks</option>
+        <option value="warped_log">Warped Log</option><option value="warped_planks">Warped Planks</option>
+      </select>
       <label class="field-label" for="block-type">Starting template</label>
       <select class="select-input" id="block-type">
         <option value="grass">Grass block</option>
@@ -653,6 +669,37 @@ document.querySelector('#export-current').addEventListener('click', () => export
 document.querySelector('#export-all').addEventListener('click', () => {
   faceKeys.forEach((face, index) => setTimeout(() => exportFace(face), index * 180))
 })
+
+async function syncToMagicraft() {
+  const button = document.querySelector('#sync-game')
+  const status = document.querySelector('#save-status')
+  const blockId = document.querySelector('#game-block-id').value
+  const blockName = document.querySelector('#block-name').value || blockId
+  const faces = Object.fromEntries(faceKeys.map(face => [
+    face,
+    groupCanvases[groups[face]].toDataURL('image/png')
+  ]))
+  button.disabled = true
+  button.textContent = 'Syncing…'
+  try {
+    const response = await fetch('http://127.0.0.1:5174/api/texture-library/block', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ blockId, blockName, resolution, faces })
+    })
+    const result = await response.json()
+    if (!response.ok || !result.ok) throw new Error(result.error || 'The game bridge rejected this texture.')
+    status.textContent = 'Synced to Magicraft'
+  } catch (error) {
+    status.textContent = 'Sync failed'
+    alert('Could not sync to Magicraft. Start the game texture bridge first with: npm run texture-bridge\\n\\n' + error.message)
+  } finally {
+    button.disabled = false
+    button.innerHTML = 'Sync to Magicraft'
+  }
+}
+document.querySelector('#sync-game').addEventListener('click', syncToMagicraft)
+
 
 function init3D() {
   const host = document.querySelector('#preview3d')
