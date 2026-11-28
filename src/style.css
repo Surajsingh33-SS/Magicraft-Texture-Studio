@@ -194,3 +194,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .crop-footer > div { width: 100%; }
   .crop-footer .button { flex: 1; }
 }
+
+.crop-zoom { display: grid; grid-template-columns: auto minmax(120px,1fr) 48px; align-items: center; gap: 12px; color: #929aa7; font: 10px var(--mono); }
+.crop-zoom input { width: 100%; accent-color: #b6e36a; cursor: pointer; }
+.crop-zoom output { color: #c5ef7b; text-align: right; }
+#crop-canvas { cursor: grab; }
+#crop-canvas:active { cursor: grabbing; }
