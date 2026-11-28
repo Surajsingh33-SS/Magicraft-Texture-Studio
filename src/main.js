@@ -1,60 +1,555 @@
 import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const app = document.querySelector('#app')
 
-<div class="ticks"></div>
+app.innerHTML = `
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Magicraft Texture Studio home">
+      <span class="brand-mark">M</span>
+      <span class="brand-copy"><strong>MAGICRAFT</strong><small>TEXTURE STUDIO</small></span>
+    </a>
+    <div class="project-name"><span class="status-dot"></span><span id="project-title">Untitled Block</span><span class="saved-label" id="save-status">Local project</span></div>
+    <div class="top-actions">
+      <button class="button button-quiet" id="open-project">Open</button>
+      <button class="button button-quiet" id="save-project">Save project</button>
+      <button class="button button-primary" id="export-all">Export textures <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+  <main class="workspace">
+    <aside class="left-panel panel">
+      <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Block setup</h2></div><span class="panel-icon">▦</span></div>
+      <label class="field-label" for="block-name">Block name</label>
+      <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
+      <label class="field-label" for="block-type">Starting template</label>
+      <select class="select-input" id="block-type">
+        <option value="grass">Grass block</option>
+        <option value="log">Oak log</option>
+        <option value="stone">Stone block</option>
+        <option value="blank">Blank block</option>
+      </select>
+      <div class="section-divider"></div>
+      <div class="section-title-row"><span class="eyebrow">SIX FACES</span><span class="tiny-count">06 / 06</span></div>
+      <p class="muted small-copy">Choose a face to edit. Faces in the same group share one texture.</p>
+      <div class="face-list" id="face-list"></div>
+      <div class="section-divider"></div>
+      <div class="section-title-row"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">GROUP A</span></div>
+      <p class="group-description" id="group-description">This face shares its texture with the other faces in its group.</p>
+      <button class="button button-outline full-width" id="split-face">Separate this face</button>
+      <div class="link-row">
+        <select class="select-input" id="link-target" aria-label="Choose a face to link with"></select>
+        <button class="button button-outline" id="link-face">Link</button>
+      </div>
+      <div class="hint-box"><span class="hint-icon">✦</span><p><strong>Texture tip</strong><br />A shared texture stays synchronized until you separate a face into its own group.</p></div>
+    </aside>
 
-<div class="ticks"></div>
-<section id="spacer"></section>
+    <section class="editor-panel">
+      <div class="editor-toolbar">
+        <div class="toolbar-left"><span class="eyebrow">2D TEXTURE EDITOR</span><span class="active-face-name" id="active-face-name">Top face</span></div>
+        <div class="toolbar-right">
+          <label class="resolution-label" for="resolution">Resolution</label>
+          <select class="select-input resolution-select" id="resolution">
+            <option>8</option><option selected>16</option><option>32</option><option>64</option><option>128</option>
+          </select>
+          <button class="icon-button" id="grid-toggle" title="Toggle pixel grid" aria-label="Toggle pixel grid">▦</button>
+          <button class="icon-button" id="undo" title="Undo" aria-label="Undo">↶</button>
+          <button class="icon-button" id="clear-texture" title="Clear texture" aria-label="Clear texture">⌫</button>
+        </div>
+      </div>
+      <div class="canvas-stage">
+        <div class="canvas-meta"><span id="canvas-size">16 × 16 PIXELS</span><span>PIXEL PERFECT <i class="live-dot"></i></span></div>
+        <div class="canvas-wrap">
+          <canvas id="texture-canvas" width="16" height="16" aria-label="Pixel texture drawing canvas"></canvas>
+        </div>
+        <div class="canvas-footer"><span>Click or drag to paint</span><span id="zoom-label">1 px = 1 texel</span></div>
+      </div>
+      <div class="tool-dock">
+        <div class="tool-group">
+          <button class="tool-button active" data-tool="pencil" title="Pencil (P)"><span>✎</span><small>Pencil</small></button>
+          <button class="tool-button" data-tool="eraser" title="Eraser (E)"><span>◩</span><small>Eraser</small></button>
+          <button class="tool-button" data-tool="fill" title="Fill bucket (G)"><span>▨</span><small>Fill</small></button>
+          <button class="tool-button" data-tool="eyedropper" title="Eyedropper (I)"><span>⌖</span><small>Pick</small></button>
+        </div>
+        <div class="tool-separator"></div>
+        <div class="color-control"><label for="color-picker">COLOR</label><input type="color" id="color-picker" value="#6fa84a" /><span id="color-value">#6FA84A</span></div>
+        <div class="tool-separator"></div>
+        <button class="button button-quiet import-button" id="import-image">＋ Import image</button>
+        <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp" hidden />
+      </div>
+      <div class="editor-note"><span class="note-symbol">ⓘ</span> Imported images are fitted to the selected face. Face detection and manual crop controls are part of the next import milestone.</div>
+    </section>
+
+    <aside class="right-panel">
+      <section class="preview-panel panel">
+        <div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h2>3D block</h2></div><button class="icon-button" id="reset-view" title="Reset camera" aria-label="Reset camera">⟳</button></div>
+        <div class="preview-stage" id="preview3d"><div class="preview-loading" id="preview-fallback">Preparing 3D preview…</div></div>
+        <div class="preview-controls"><span><i class="live-dot"></i> LIVE SYNC</span><span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div>
+      </section>
+      <section class="palette-panel panel">
+        <div class="panel-heading compact-heading"><div><span class="eyebrow">QUICK PALETTE</span><h2>Material colors</h2></div></div>
+        <div class="swatch-grid" id="swatch-grid">
+          <button class="swatch" data-color="#6fa84a" style="--swatch:#6fa84a" aria-label="Grass green"></button>
+          <button class="swatch" data-color="#4f8238" style="--swatch:#4f8238" aria-label="Deep green"></button>
+          <button class="swatch" data-color="#9a7047" style="--swatch:#9a7047" aria-label="Dirt brown"></button>
+          <button class="swatch" data-color="#765236" style="--swatch:#765236" aria-label="Dark wood"></button>
+          <button class="swatch" data-color="#a7a7a2" style="--swatch:#a7a7a2" aria-label="Stone gray"></button>
+          <button class="swatch" data-color="#d5c18a" style="--swatch:#d5c18a" aria-label="Sand"></button>
+          <button class="swatch" data-color="#477d9b" style="--swatch:#477d9b" aria-label="Water blue"></button>
+          <button class="swatch" data-color="#d5d2c5" style="--swatch:#d5d2c5" aria-label="Light gray"></button>
+        </div>
+        <p class="muted small-copy">Select a swatch, then paint on the canvas.</p>
+      </section>
+      <section class="export-panel panel">
+        <div class="panel-heading compact-heading"><div><span class="eyebrow">OUTPUT</span><h2>Texture set</h2></div></div>
+        <div class="export-row"><span>Faces ready</span><strong id="faces-ready">6 / 6</strong></div>
+        <div class="export-row"><span>Texture size</span><strong id="export-size">16 × 16</strong></div>
+        <button class="button button-outline full-width" id="export-current">Export current face PNG</button>
+      </section>
+    </aside>
+  </main>
+  <footer class="statusbar"><span><i class="status-dot"></i> All changes stay in this browser until you save the project</span><span>MAGICRAFT TEXTURE STUDIO <b>·</b> EDITOR PREVIEW</span></footer>
+  <input type="file" id="project-input" accept="application/json,.json" hidden />
 `
 
-setupCounter(document.querySelector('#counter'))
+const faceNames = ['Top', 'Bottom', 'Front', 'Back', 'Left', 'Right']
+const faceKeys = ['top', 'bottom', 'front', 'back', 'left', 'right']
+const sizeOptions = [8, 16, 32, 64, 128]
+let resolution = 16
+let activeFace = 'top'
+let activeTool = 'pencil'
+let showGrid = true
+let currentColor = '#6fa84a'
+let isDrawing = false
+let history = []
+let groups = {}
+let groupCanvases = {}
+let renderer, scene, camera, controls, cube, materials = []
+
+const makeCanvas = (size, color = '#00000000') => {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (color !== '#00000000') {
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, size, size)
+  }
+  return canvas
+}
+
+function setupTemplate(type) {
+  groups = {}
+  groupCanvases = {}
+  const groupColors = type === 'log'
+    ? { top: '#b98a52', sides: '#765236' }
+    : type === 'stone'
+      ? { stone: '#92938f' }
+      : type === 'blank'
+        ? { blank: '#00000000' }
+        : { grass: '#6fa84a', dirt: '#9a7047', side: '#8b794c' }
+
+  Object.entries(groupColors).forEach(([id, color]) => {
+    const canvas = makeCanvas(resolution, color)
+    const ctx = canvas.getContext('2d')
+    if (id === 'top' && type === 'log') {
+      ctx.fillStyle = '#d4ad75'
+      ctx.fillRect(2, 2, resolution - 4, resolution - 4)
+      ctx.fillStyle = '#8a6039'
+      ctx.fillRect(5, 5, resolution - 10, resolution - 10)
+      ctx.fillStyle = '#c99a5c'
+      ctx.fillRect(7, 7, resolution - 14, resolution - 14)
+    }
+    if (id === 'side' && type === 'grass') {
+      ctx.fillStyle = '#6fa84a'
+      ctx.fillRect(0, 0, resolution, Math.max(2, Math.floor(resolution / 4)))
+      ctx.fillStyle = '#9a7047'
+      ctx.fillRect(0, Math.floor(resolution / 4), resolution, resolution)
+      ctx.fillStyle = '#795638'
+      for (let i = 0; i < resolution; i += 4) ctx.fillRect((i * 3) % resolution, Math.floor(resolution / 2), 2, 2)
+    }
+    if (id === 'grass') {
+      ctx.fillStyle = '#83b85b'
+      for (let i = 0; i < resolution; i += 4) ctx.fillRect((i * 5) % resolution, (i * 3) % resolution, 2, 2)
+    }
+    groupCanvases[id] = canvas
+  })
+
+  if (type === 'log') {
+    Object.assign(groups, { top: 'top', bottom: 'top', front: 'sides', back: 'sides', left: 'sides', right: 'sides' })
+  } else if (type === 'stone') {
+    faceKeys.forEach(face => groups[face] = 'stone')
+  } else if (type === 'blank') {
+    faceKeys.forEach(face => groups[face] = 'blank')
+  } else {
+    Object.assign(groups, { top: 'grass', bottom: 'dirt', front: 'side', back: 'side', left: 'side', right: 'side' })
+  }
+  history = []
+  renderAll()
+}
+
+function activeGroup() {
+  return groups[activeFace]
+}
+
+function pushHistory() {
+  const id = activeGroup()
+  history.push({ id, image: groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution) })
+  if (history.length > 40) history.shift()
+}
+
+function renderCanvas() {
+  const canvas = document.querySelector('#texture-canvas')
+  const ctx = canvas.getContext('2d')
+  canvas.width = resolution
+  canvas.height = resolution
+  ctx.imageSmoothingEnabled = false
+  ctx.clearRect(0, 0, resolution, resolution)
+  ctx.drawImage(groupCanvases[activeGroup()], 0, 0)
+  canvas.classList.toggle('no-grid', !showGrid)
+  document.querySelector('#canvas-size').textContent = resolution + ' × ' + resolution + ' PIXELS'
+  document.querySelector('#zoom-label').textContent = '1 px = 1 texel'
+  document.querySelector('#active-face-name').textContent = activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
+  document.querySelector('#group-indicator').textContent = 'GROUP ' + activeGroup().toUpperCase()
+  const members = faceKeys.filter(face => groups[face] === activeGroup())
+  document.querySelector('#group-description').textContent = members.length > 1
+    ? members.map(face => face.charAt(0).toUpperCase() + face.slice(1)).join(', ') + ' share this texture.'
+    : 'This face has an independent texture.'
+  document.querySelector('#split-face').disabled = members.length === 1
+  document.querySelector('#split-face').textContent = members.length === 1 ? 'Already independent' : 'Separate this face'
+  renderFaceButtons()
+  renderLinkTargets()
+}
+
+function renderFaceButtons() {
+  const list = document.querySelector('#face-list')
+  list.innerHTML = faceKeys.map(face => {
+    const selected = face === activeFace ? ' selected' : ''
+    const count = faceKeys.filter(item => groups[item] === groups[face]).length
+    return '<button class="face-item' + selected + '" data-face="' + face + '">' +
+      '<span class="face-glyph">' + face.charAt(0).toUpperCase() + '</span>' +
+      '<span class="face-copy"><strong>' + face.charAt(0).toUpperCase() + face.slice(1) + '</strong><small>' + (count > 1 ? 'Shared · ' + count + ' faces' : 'Independent') + '</small></span>' +
+      '<span class="face-arrow">›</span></button>'
+  }).join('')
+  list.querySelectorAll('[data-face]').forEach(button => button.addEventListener('click', () => {
+    activeFace = button.dataset.face
+    renderCanvas()
+  }))
+}
+
+function renderLinkTargets() {
+  const select = document.querySelector('#link-target')
+  const options = faceKeys.filter(face => face !== activeFace)
+  select.innerHTML = options.map(face => '<option value="' + face + '">' + face.charAt(0).toUpperCase() + face.slice(1) + '</option>').join('')
+}
+
+function updatePreviewTextures() {
+  if (!materials.length) return
+  const order = ['right', 'left', 'top', 'bottom', 'front', 'back']
+  order.forEach((face, index) => {
+    const texture = materials[index].map
+    texture.image = groupCanvases[groups[face]]
+    texture.needsUpdate = true
+  })
+}
+
+function renderAll() {
+  renderCanvas()
+  updatePreviewTextures()
+  document.querySelector('#faces-ready').textContent = '6 / 6'
+  document.querySelector('#export-size').textContent = resolution + ' × ' + resolution
+}
+
+function pixelAt(event) {
+  const canvas = document.querySelector('#texture-canvas')
+  const rect = canvas.getBoundingClientRect()
+  const x = Math.max(0, Math.min(resolution - 1, Math.floor((event.clientX - rect.left) / rect.width * resolution)))
+  const y = Math.max(0, Math.min(resolution - 1, Math.floor((event.clientY - rect.top) / rect.height * resolution)))
+  return { x, y }
+}
+
+function paintAt(event) {
+  const { x, y } = pixelAt(event)
+  const ctx = groupCanvases[activeGroup()].getContext('2d')
+  if (activeTool === 'eyedropper') {
+    const pixel = ctx.getImageData(x, y, 1, 1).data
+    currentColor = '#' + [...pixel].slice(0, 3).map(value => value.toString(16).padStart(2, '0')).join('')
+    document.querySelector('#color-picker').value = currentColor
+    document.querySelector('#color-value').textContent = currentColor.toUpperCase()
+    setTool('pencil')
+    return
+  }
+  if (activeTool === 'fill') {
+    floodFill(ctx, x, y, currentColor)
+  } else {
+    ctx.fillStyle = activeTool === 'eraser' ? 'rgba(0,0,0,0)' : currentColor
+    ctx.clearRect(x, y, 1, 1)
+    if (activeTool !== 'eraser') ctx.fillRect(x, y, 1, 1)
+  }
+  renderCanvas()
+  updatePreviewTextures()
+}
+
+function floodFill(ctx, startX, startY, hex) {
+  const image = ctx.getImageData(0, 0, resolution, resolution)
+  const data = image.data
+  const start = (startY * resolution + startX) * 4
+  const target = [...data.slice(start, start + 4)]
+  const fill = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), 255]
+  if (target.every((value, index) => value === fill[index])) return
+  const stack = [[startX, startY]]
+  const seen = new Uint8Array(resolution * resolution)
+  while (stack.length) {
+    const [x, y] = stack.pop()
+    if (x < 0 || y < 0 || x >= resolution || y >= resolution) continue
+    const index = y * resolution + x
+    if (seen[index]) continue
+    seen[index] = 1
+    const offset = index * 4
+    if (data[offset] !== target[0] || data[offset + 1] !== target[1] || data[offset + 2] !== target[2] || data[offset + 3] !== target[3]) continue
+    data.set(fill, offset)
+    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
+function setTool(tool) {
+  activeTool = tool
+  document.querySelectorAll('[data-tool]').forEach(button => button.classList.toggle('active', button.dataset.tool === tool))
+  document.querySelector('#texture-canvas').style.cursor = tool === 'eyedropper' ? 'crosshair' : tool === 'fill' ? 'cell' : 'crosshair'
+}
+
+const drawingCanvas = document.querySelector('#texture-canvas')
+drawingCanvas.addEventListener('pointerdown', event => {
+  event.preventDefault()
+  pushHistory()
+  isDrawing = true
+  drawingCanvas.setPointerCapture(event.pointerId)
+  paintAt(event)
+})
+drawingCanvas.addEventListener('pointermove', event => {
+  if (isDrawing && activeTool !== 'fill' && activeTool !== 'eyedropper') paintAt(event)
+})
+drawingCanvas.addEventListener('pointerup', () => { isDrawing = false })
+drawingCanvas.addEventListener('pointercancel', () => { isDrawing = false })
+
+document.querySelectorAll('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)))
+document.querySelector('#color-picker').addEventListener('input', event => {
+  currentColor = event.target.value
+  document.querySelector('#color-value').textContent = currentColor.toUpperCase()
+})
+document.querySelectorAll('[data-color]').forEach(button => button.addEventListener('click', () => {
+  currentColor = button.dataset.color
+  document.querySelector('#color-picker').value = currentColor
+  document.querySelector('#color-value').textContent = currentColor.toUpperCase()
+}))
+document.querySelector('#grid-toggle').addEventListener('click', event => {
+  showGrid = !showGrid
+  event.currentTarget.classList.toggle('is-on', showGrid)
+  renderCanvas()
+})
+document.querySelector('#undo').addEventListener('click', () => {
+  const previous = history.pop()
+  if (!previous) return
+  groupCanvases[previous.id].getContext('2d').putImageData(previous.image, 0, 0)
+  renderAll()
+})
+document.querySelector('#clear-texture').addEventListener('click', () => {
+  pushHistory()
+  groupCanvases[activeGroup()].getContext('2d').clearRect(0, 0, resolution, resolution)
+  renderAll()
+})
+document.querySelector('#split-face').addEventListener('click', () => {
+  const oldId = activeGroup()
+  if (faceKeys.filter(face => groups[face] === oldId).length < 2) return
+  const newId = 'face-' + activeFace + '-' + Date.now()
+  const clone = makeCanvas(resolution)
+  clone.getContext('2d').drawImage(groupCanvases[oldId], 0, 0)
+  groupCanvases[newId] = clone
+  groups[activeFace] = newId
+  renderAll()
+})
+document.querySelector('#link-face').addEventListener('click', () => {
+  const target = document.querySelector('#link-target').value
+  if (!target) return
+  groups[activeFace] = groups[target]
+  renderAll()
+})
+document.querySelector('#resolution').addEventListener('change', event => {
+  const next = Number(event.target.value)
+  if (!sizeOptions.includes(next) || next === resolution) return
+  Object.keys(groupCanvases).forEach(id => {
+    const resized = makeCanvas(next)
+    const ctx = resized.getContext('2d')
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(groupCanvases[id], 0, 0, next, next)
+    groupCanvases[id] = resized
+  })
+  resolution = next
+  history = []
+  renderAll()
+})
+
+document.querySelector('#block-name').addEventListener('input', event => {
+  document.querySelector('#project-title').textContent = event.target.value || 'Untitled Block'
+  document.querySelector('#save-status').textContent = 'Unsaved changes'
+})
+document.querySelector('#block-type').addEventListener('change', event => {
+  setupTemplate(event.target.value)
+  document.querySelector('#block-name').value = event.target.options[event.target.selectedIndex].text
+  document.querySelector('#project-title').textContent = document.querySelector('#block-name').value
+})
+
+document.querySelector('#import-image').addEventListener('click', () => document.querySelector('#image-input').click())
+document.querySelector('#image-input').addEventListener('change', event => {
+  const file = event.target.files?.[0]
+  if (!file) return
+  const url = URL.createObjectURL(file)
+  const image = new Image()
+  image.onload = () => {
+    pushHistory()
+    const canvas = groupCanvases[activeGroup()]
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, resolution, resolution)
+    const scale = Math.min(resolution / image.width, resolution / image.height)
+    const width = Math.max(1, Math.round(image.width * scale))
+    const height = Math.max(1, Math.round(image.height * scale))
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(image, Math.floor((resolution - width) / 2), Math.floor((resolution - height) / 2), width, height)
+    URL.revokeObjectURL(url)
+    renderAll()
+    event.target.value = ''
+  }
+  image.onerror = () => { URL.revokeObjectURL(url); alert('That image could not be opened.') }
+  image.src = url
+})
+
+function projectData() {
+  const unique = [...new Set(Object.values(groups))]
+  const textures = {}
+  unique.forEach(id => {
+    const data = groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution).data
+    textures[id] = Array.from(data)
+  })
+  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, groups, textures }
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+document.querySelector('#save-project').addEventListener('click', () => {
+  const data = projectData()
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), (data.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.mtexture.json')
+  document.querySelector('#save-status').textContent = 'Project saved'
+})
+document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-input').click())
+document.querySelector('#project-input').addEventListener('change', async event => {
+  const file = event.target.files?.[0]
+  if (!file) return
+  try {
+    const data = JSON.parse(await file.text())
+    if (data.app !== 'Magicraft Texture Studio' || !sizeOptions.includes(data.resolution) || !data.groups || !data.textures) throw new Error('Not a supported Texture Studio project')
+    resolution = data.resolution
+    document.querySelector('#resolution').value = String(resolution)
+    groups = data.groups
+    groupCanvases = {}
+    Object.entries(data.textures).forEach(([id, pixels]) => {
+      if (!Array.isArray(pixels) || pixels.length !== resolution * resolution * 4) throw new Error('Texture data is incomplete')
+      const canvas = makeCanvas(resolution)
+      const image = new ImageData(new Uint8ClampedArray(pixels), resolution, resolution)
+      canvas.getContext('2d').putImageData(image, 0, 0)
+      groupCanvases[id] = canvas
+    })
+    if (!faceKeys.every(face => groups[face] && groupCanvases[groups[face]])) throw new Error('Project is missing one or more faces')
+    document.querySelector('#block-name').value = data.name || 'Untitled Block'
+    document.querySelector('#project-title').textContent = data.name || 'Untitled Block'
+    history = []
+    renderAll()
+    document.querySelector('#save-status').textContent = 'Project opened'
+  } catch (error) {
+    alert('Could not open project: ' + error.message)
+  } finally {
+    event.target.value = ''
+  }
+})
+
+function exportFace(face) {
+  const id = groups[face]
+  groupCanvases[id].toBlob(blob => {
+    if (blob) downloadBlob(blob, (document.querySelector('#block-name').value || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + face + '.png')
+  }, 'image/png')
+}
+document.querySelector('#export-current').addEventListener('click', () => exportFace(activeFace))
+document.querySelector('#export-all').addEventListener('click', () => {
+  faceKeys.forEach((face, index) => setTimeout(() => exportFace(face), index * 180))
+})
+
+function init3D() {
+  const host = document.querySelector('#preview3d')
+  try {
+    scene = new THREE.Scene()
+    scene.background = new THREE.Color('#171a20')
+    camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
+    camera.position.set(3.4, 2.7, 4.2)
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.setSize(host.clientWidth, host.clientHeight)
+    host.innerHTML = ''
+    host.appendChild(renderer.domElement)
+    controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.target.set(0, 0, 0)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x50505c, 2.1))
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2)
+    keyLight.position.set(4, 6, 5)
+    scene.add(keyLight)
+    const order = ['right', 'left', 'top', 'bottom', 'front', 'back']
+    materials = order.map(face => {
+      const texture = new THREE.CanvasTexture(groupCanvases[groups[face]])
+      texture.magFilter = THREE.NearestFilter
+      texture.minFilter = THREE.NearestFilter
+      texture.colorSpace = THREE.SRGBColorSpace
+      return new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 })
+    })
+    cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), materials)
+    scene.add(cube)
+    const resize = () => {
+      const width = host.clientWidth
+      const height = host.clientHeight
+      if (!width || !height) return
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      renderer.setSize(width, height)
+    }
+    new ResizeObserver(resize).observe(host)
+    renderer.setAnimationLoop(() => {
+      controls.update()
+      renderer.render(scene, camera)
+    })
+  } catch (error) {
+    host.innerHTML = '<div class="preview-error"><strong>3D preview unavailable</strong><span>Your 2D editor still works. This browser could not create a WebGL preview.</span></div>'
+    console.warn('3D preview unavailable:', error)
+  }
+}
+document.querySelector('#reset-view').addEventListener('click', () => {
+  if (!camera || !controls) return
+  camera.position.set(3.4, 2.7, 4.2)
+  controls.target.set(0, 0, 0)
+  controls.update()
+})
+
+document.addEventListener('keydown', event => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return
+  const keys = { p: 'pencil', e: 'eraser', g: 'fill', i: 'eyedropper' }
+  if (keys[event.key.toLowerCase()]) setTool(keys[event.key.toLowerCase()])
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') document.querySelector('#undo').click()
+})
+
+setupTemplate('grass')
+init3D()
