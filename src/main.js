@@ -687,7 +687,7 @@ function renderCanvas() {
   canvas.classList.toggle('no-grid', !showGrid)
   document.querySelector('#canvas-size').textContent = resolution + ' × ' + resolution + ' PIXELS'
   document.querySelector('#zoom-label').textContent = '1 px = 1 texel'
-  document.querySelector('#active-face-name').textContent = currentAsset && currentAsset.kind !== 'block' ? 'Sprite texture' : activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
+  document.querySelector('#active-face-name').textContent = currentAsset && currentAsset.kind !== 'block' ? 'Sprite texture' : (isDoorAsset() ? activeDoorPart.charAt(0).toUpperCase() + activeDoorPart.slice(1) + ' · ' : '') + activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
   const groupColors = sharedGroupColorMap()
   const activeColor = groupColors.get(activeGroup())
   document.querySelector('#group-indicator').textContent = activeColor ? activeColor.name + ' GROUP' : 'INDEPENDENT'
@@ -1438,7 +1438,7 @@ function init3D() {
     scene = new THREE.Scene()
     scene.background = new THREE.Color('#171a20')
     camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100)
-    camera.position.set(3.4, 2.7, 4.2)
+    camera.position.set(4.2, 3.2, 5.2)
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -1484,7 +1484,7 @@ function init3D() {
 }
 document.querySelector('#reset-view').addEventListener('click', () => {
   if (!camera || !controls) return
-  camera.position.set(3.4, 2.7, 4.2)
+  camera.position.set(isDoorAsset() ? 4.2 : 3.4, isDoorAsset() ? 3.2 : 2.7, isDoorAsset() ? 5.2 : 4.2)
   controls.target.set(0, 0, 0)
   controls.update()
 })
