@@ -9,17 +9,21 @@ const FACE_MATERIAL_INDEX = Object.freeze({
   back: 5
 });
 
-function projectUv(face, point) {
+function projectUv(face, point, uvStyle = 'standard') {
+  const orientable = uvStyle === 'orientable';
   if (face === 'top' || face === 'bottom') {
-    return [(point.x + 1) / 2, (point.z + 1) / 2];
+    const u = (point.x + 1) / 2;
+    const v = (point.z + 1) / 2;
+    return [u, face === 'top' && orientable ? 1 - v : v];
   }
-  if (face === 'left' || face === 'right') {
-    return [(point.z + 1) / 2, (point.y + 1) / 2];
-  }
-  return [(point.x + 1) / 2, (point.y + 1) / 2];
+  const horizontal = face === 'left' || face === 'right' ? (point.z + 1) / 2 : (point.x + 1) / 2;
+  const height = (point.y + 1) / 2;
+  // Vanilla's orientable template maps the 3-pixel side strip from texture rows 0–3;
+  // the standard template maps it from rows 16–13.
+  return [horizontal, orientable ? height : 1 - height];
 }
 
-function addSurface(positions, normals, uvs, groups, face, points, expectedNormal) {
+function addSurface(positions, normals, uvs, groups, face, points, expectedNormal, uvStyle) {
   if (points.length < 3) return;
   const a = points[0], b = points[1], c = points[2];
   const ab = [b.x - a.x, b.y - a.y, b.z - a.z];
@@ -36,17 +40,17 @@ function addSurface(positions, normals, uvs, groups, face, points, expectedNorma
     for (const point of [ordered[0], ordered[i], ordered[i + 1]]) {
       positions.push(point.x, point.y, point.z);
       normals.push(...expectedNormal);
-      uvs.push(...projectUv(face, point));
+      uvs.push(...projectUv(face, point, uvStyle));
     }
   }
   const count = positions.length / 3 - start;
   groups.push({ start, count, materialIndex: FACE_MATERIAL_INDEX[face] });
 }
 
-function buildGeometry(THREE, surfaces) {
+function buildGeometry(THREE, surfaces, uvStyle = 'standard') {
   const positions = [], normals = [], uvs = [], groups = [];
   for (const surface of surfaces) {
-    addSurface(positions, normals, uvs, groups, surface.face, surface.points, surface.normal);
+    addSurface(positions, normals, uvs, groups, surface.face, surface.points, surface.normal, uvStyle);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -152,7 +156,7 @@ function doorGeometry(THREE) {
   return buildGeometry(THREE, bevelledDoorSurfaces());
 }
 
-function trapdoorGeometry(THREE) {
+function trapdoorGeometry(THREE, asset) {
   const surfaces = [];
   const bottom = -1, top = -0.625;
   const insetTop = -0.70;
@@ -193,7 +197,9 @@ function trapdoorGeometry(THREE) {
   surfaces.push({ face: 'back', normal: [0, 0, 1], points: [p(innerEdge,insetBottom,innerEdge),p(-innerEdge,insetBottom,innerEdge),p(-innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,innerEdge)] });
   surfaces.push({ face: 'left', normal: [-1, 0, 0], points: [p(-innerEdge,insetBottom,innerEdge),p(-innerEdge,insetBottom,-innerEdge),p(-innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,innerEdge)] });
   surfaces.push({ face: 'right', normal: [1, 0, 0], points: [p(innerEdge,insetBottom,-innerEdge),p(innerEdge,insetBottom,innerEdge),p(innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,-innerEdge)] });
-  return buildGeometry(THREE, surfaces);
+  const name = String(asset?.id || asset?.name || '').toLowerCase().replace(/^minecraft:/, '');
+  const uvStyle = ['jungle_trapdoor', 'bamboo_trapdoor'].includes(name) ? 'orientable' : 'standard';
+  return buildGeometry(THREE, surfaces, uvStyle);
 }
 
 function signGeometry(THREE) {
@@ -241,13 +247,13 @@ function ladderGeometry(THREE) {
   return buildGeometry(THREE, surfaces);
 }
 
-export function createModelGeometry(THREE, layoutId) {
+export function createModelGeometry(THREE, layoutId, asset = null) {
   if (layoutId === 'slab') return slabGeometry(THREE);
   if (layoutId === 'stairs') return stairsGeometry(THREE);
   if (layoutId === 'fence') return fenceGeometry(THREE);
   if (layoutId === 'fence-gate') return fenceGeometry(THREE, true);
   if (layoutId === 'door') return doorGeometry(THREE);
-  if (layoutId === 'trapdoor') return trapdoorGeometry(THREE);
+  if (layoutId === 'trapdoor') return trapdoorGeometry(THREE, asset);
   if (layoutId === 'sign') return signGeometry(THREE);
   if (layoutId === 'torch') return torchGeometry(THREE);
   if (layoutId === 'wall-torch') return torchGeometry(THREE, true);
