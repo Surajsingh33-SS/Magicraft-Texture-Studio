@@ -687,7 +687,7 @@ function renderCanvas() {
   canvas.classList.toggle('no-grid', !showGrid)
   document.querySelector('#canvas-size').textContent = resolution + ' × ' + resolution + ' PIXELS'
   document.querySelector('#zoom-label').textContent = '1 px = 1 texel'
-  document.querySelector('#active-face-name').textContent = currentAsset && currentAsset.kind !== 'block' ? 'Sprite texture' : (isDoorAsset() ? activeDoorPart.charAt(0).toUpperCase() + activeDoorPart.slice(1) + ' · ' : '') + activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
+  document.querySelector('#active-face-name').textContent = currentAsset && currentAsset.kind !== 'block' && resolveModelLayout(currentAsset).id !== 'boat' ? 'Sprite texture' : (isDoorAsset() ? activeDoorPart.charAt(0).toUpperCase() + activeDoorPart.slice(1) + ' · ' : '') + activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
   const groupColors = sharedGroupColorMap()
   const activeColor = groupColors.get(activeGroup())
   document.querySelector('#group-indicator').textContent = activeColor ? activeColor.name + ' GROUP' : 'INDEPENDENT'
@@ -1266,7 +1266,7 @@ function applyProjectData(data) {
     setupDoorParts()
   }
   renderDoorPartControls()
-  const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
+  const isSpriteAsset = currentAsset && currentAsset.kind !== 'block' && resolveModelLayout(currentAsset).id !== 'boat'
   previewMode = isSpriteAsset ? 'sprite' : 'block'
   app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
   renderAll()
