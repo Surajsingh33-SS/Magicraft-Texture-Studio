@@ -155,20 +155,29 @@ function doorGeometry(THREE) {
 function trapdoorGeometry(THREE) {
   const surfaces = [];
   const bottom = -1, top = -0.625, insetTop = -0.75;
-  const inset = 0.875; // one pixel of slant around the centre panel
-  // Keep the entire panel solid: underside and four outside edges.
+  const outerEdge = 0.875; // first pixel: straight, level wooden rim
+  const innerEdge = 0.75;  // second pixel: slanted transition
+  // The 16x3 slab keeps its full three-pixel outer thickness.
   surfaces.push(...boxSurfaces(-1, bottom, -1, 1, top, 1).filter(surface => surface.face !== 'top'));
-  // Only the outermost pixel slopes down into the recessed centre.
-  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,-1),p(1,top,-1),p(inset,insetTop,-inset),p(-inset,insetTop,-inset)] });
-  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,-1),p(1,top,1),p(inset,insetTop,inset),p(inset,insetTop,-inset)] });
-  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,1),p(-1,top,1),p(-inset,insetTop,inset),p(inset,insetTop,inset)] });
-  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,1),p(-1,top,-1),p(-inset,insetTop,-inset),p(-inset,insetTop,inset)] });
-  // A raised, full-thickness centre panel with four visible inner side walls.
-  surfaces.push({ face: 'front', normal: [0, 0, -1], points: [p(-inset,bottom,-inset),p(inset,bottom,-inset),p(inset,insetTop,-inset),p(-inset,insetTop,-inset)] });
-  surfaces.push({ face: 'back', normal: [0, 0, 1], points: [p(inset,bottom,inset),p(-inset,bottom,inset),p(-inset,insetTop,inset),p(inset,insetTop,inset)] });
-  surfaces.push({ face: 'left', normal: [-1, 0, 0], points: [p(-inset,bottom,inset),p(-inset,bottom,-inset),p(-inset,insetTop,-inset),p(-inset,insetTop,inset)] });
-  surfaces.push({ face: 'right', normal: [1, 0, 0], points: [p(inset,bottom,-inset),p(inset,bottom,inset),p(inset,insetTop,inset),p(inset,insetTop,-inset)] });
-  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-inset,insetTop,-inset),p(inset,insetTop,-inset),p(inset,insetTop,inset),p(-inset,insetTop,inset)] });
+
+  // First pixel remains completely straight and level on all four sides.
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,-1),p(1,top,-1),p(outerEdge,top,-outerEdge),p(-outerEdge,top,-outerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,-1),p(1,top,1),p(outerEdge,top,outerEdge),p(outerEdge,top,-outerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,1),p(-1,top,1),p(-outerEdge,top,outerEdge),p(outerEdge,top,outerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,1),p(-1,top,-1),p(-outerEdge,top,-outerEdge),p(-outerEdge,top,outerEdge)] });
+
+  // Second pixel slopes inward; the centre after it stays flat and solid.
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-outerEdge,top,-outerEdge),p(outerEdge,top,-outerEdge),p(innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,-innerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(outerEdge,top,-outerEdge),p(outerEdge,top,outerEdge),p(innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,-innerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(outerEdge,top,outerEdge),p(-outerEdge,top,outerEdge),p(-innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,innerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-outerEdge,top,outerEdge),p(-outerEdge,top,-outerEdge),p(-innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,innerEdge)] });
+
+  // Inner side walls keep the recessed centre visibly three-dimensional.
+  surfaces.push({ face: 'front', normal: [0, 0, -1], points: [p(-innerEdge,bottom,-innerEdge),p(innerEdge,bottom,-innerEdge),p(innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,-innerEdge)] });
+  surfaces.push({ face: 'back', normal: [0, 0, 1], points: [p(innerEdge,bottom,innerEdge),p(-innerEdge,bottom,innerEdge),p(-innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,innerEdge)] });
+  surfaces.push({ face: 'left', normal: [-1, 0, 0], points: [p(-innerEdge,bottom,innerEdge),p(-innerEdge,bottom,-innerEdge),p(-innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,innerEdge)] });
+  surfaces.push({ face: 'right', normal: [1, 0, 0], points: [p(innerEdge,bottom,-innerEdge),p(innerEdge,bottom,innerEdge),p(innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,-innerEdge)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-innerEdge,insetTop,-innerEdge),p(innerEdge,insetTop,-innerEdge),p(innerEdge,insetTop,innerEdge),p(-innerEdge,insetTop,innerEdge)] });
   return buildGeometry(THREE, surfaces);
 }
 
