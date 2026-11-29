@@ -154,9 +154,9 @@ function doorGeometry(THREE) {
 
 function trapdoorGeometry(THREE) {
   const surfaces = [];
-  const bottom = -1, top = -0.625, insetTop = -0.75;
+  const bottom = -1, top = -0.625, insetTop = -0.70;
   const outerEdge = 0.875; // first pixel: straight, level wooden rim
-  const innerEdge = 0.75;  // second pixel: slanted transition
+  const innerEdge = 0.75;  // second pixel: gentler slanted transition
   // The 16x3 slab keeps its full three-pixel outer thickness.
   surfaces.push(...boxSurfaces(-1, bottom, -1, 1, top, 1).filter(surface => surface.face !== 'top'));
 
