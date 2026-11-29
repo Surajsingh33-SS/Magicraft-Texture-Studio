@@ -671,9 +671,24 @@ function updatePreviewTextures() {
   if (!materials.length) return
   const order = ['right', 'left', 'top', 'bottom', 'front', 'back']
   order.forEach((face, index) => {
+    const canvas = groupCanvases[groups[face]]
     const texture = materials[index].map
-    texture.image = groupCanvases[groups[face]]
+    texture.image = canvas
     texture.needsUpdate = true
+
+    // Empty faces get a preview-only dark placeholder. The source canvas stays
+    // fully transparent, so exports and game textures are not changed.
+    const pixels = canvas.getContext('2d').getImageData(0, 0, resolution, resolution).data
+    let hasPaint = false
+    for (let alpha = 3; alpha < pixels.length; alpha += 4) {
+      if (pixels[alpha] > 0) {
+        hasPaint = true
+        break
+      }
+    }
+    materials[index].transparent = hasPaint
+    materials[index].color.set(hasPaint ? 0xffffff : 0x252a33)
+    materials[index].needsUpdate = true
   })
 }
 
@@ -1006,7 +1021,7 @@ cropDialog.querySelector('#crop-apply').addEventListener('click', () => {
   const canvas = groupCanvases[activeGroup()]
   const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, resolution, resolution)
-  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingEnabled = false
   ctx.drawImage(cropImage, sourceX, sourceY, sourceSize, sourceSize, 0, 0, resolution, resolution)
   closeCropDialog()
   renderAll()
@@ -1277,10 +1292,11 @@ function init3D() {
       texture.magFilter = THREE.NearestFilter
       texture.minFilter = THREE.NearestFilter
       texture.colorSpace = THREE.SRGBColorSpace
-      return new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0, transparent: true, alphaTest: 0.5 })
+      return new THREE.MeshStandardMaterial({ map: texture, color: 0x252a33, roughness: 1, metalness: 0, transparent: false, alphaTest: 0.5 })
     })
     cube = new THREE.Mesh(createModelGeometry(THREE, resolveModelLayout(currentAsset).id), materials)
     scene.add(cube)
+    updatePreviewTextures()
     if (previewMode === 'sprite') setPreviewMode('sprite')
     const resize = () => {
       const width = host.clientWidth
