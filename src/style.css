@@ -242,3 +242,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .asset-library-grid { grid-template-columns: repeat(2, minmax(0,1fr)); padding-inline: 12px; }
   .asset-library-footer { padding-inline: 12px; font-size: 8px; }
 }
+
+/* Multi-face texture grouping */
+.group-select-tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:8px 0; }
+.group-selection-count { color:#c5ef7b; font:10px var(--mono); }
+#clear-face-selection { padding:4px 6px; font-size:9px; }
+.group-color-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:8px 0 10px; }
+.group-color-button { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:8px 3px; border:1px solid #3a414d; border-radius:7px; background:#20242c; color:#cbd1db; font-size:9px; cursor:pointer; }
+.group-color-button i { width:18px; height:18px; border-radius:50%; background:var(--group-swatch); border:2px solid #ffffff55; }
+.group-color-button:nth-child(1) { --group-swatch:#e45b5b; }
+.group-color-button:nth-child(2) { --group-swatch:#5798ed; }
+.group-color-button:nth-child(3) { --group-swatch:#48b77a; }
+.group-color-button:hover:not(:disabled), .group-color-button.is-selected { border-color:var(--group-swatch); background:color-mix(in srgb,var(--group-swatch) 13%,#20242c); }
+.group-color-button:disabled { opacity:.35; cursor:not-allowed; }
+.face-item.multi-selected { outline:1px solid #b6e36a99; background:#b6e36a16; }
+.face-item.multi-selected .face-arrow { color:var(--accent); }
+#link-row { display:none !important; }
