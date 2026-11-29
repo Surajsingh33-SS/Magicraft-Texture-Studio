@@ -230,13 +230,13 @@ export function resolveModelLayout(asset) {
   if (/_fence$/.test(name)) return MODEL_LAYOUTS.fence;
   if (/_wall_hanging_sign$/.test(name) || /_hanging_sign$/.test(name)) return MODEL_LAYOUTS.hangingSign;
   if (/_wall_sign$/.test(name) || /_sign$/.test(name)) return MODEL_LAYOUTS.sign;
-  if (/_wall_torch$/.test(name)) return MODEL_LAYOUTS.wallTorch;
-  if (/_torch$/.test(name)) return MODEL_LAYOUTS.torch;
+  if (name === 'wall_torch' || /_wall_torch$/.test(name)) return MODEL_LAYOUTS.wallTorch;
+  if (name === 'torch' || /_torch$/.test(name)) return MODEL_LAYOUTS.torch;
   if (/_button$/.test(name)) return MODEL_LAYOUTS.button;
   if (/_pressure_plate$/.test(name)) return MODEL_LAYOUTS.pressurePlate;
   if (/_stained_glass_pane$/.test(name) || name === 'glass_pane') return MODEL_LAYOUTS.pane;
   if (/_wall$/.test(name)) return MODEL_LAYOUTS.wall;
-  if (/_rail$/.test(name)) return MODEL_LAYOUTS.rail;
+  if (name === 'rail' || /_rail$/.test(name)) return MODEL_LAYOUTS.rail;
   if (name === 'ladder') return MODEL_LAYOUTS.ladder;
   if (name === 'lever') return MODEL_LAYOUTS.lever;
   if (/_chain$/.test(name) || name === 'chain') return MODEL_LAYOUTS.chain;
