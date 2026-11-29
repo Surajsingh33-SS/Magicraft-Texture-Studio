@@ -666,12 +666,6 @@ function renderFaceButtons() {
   }))
 }
 
-function renderLinkTargets() {
-  const select = document.querySelector('#link-target')
-  const options = faceKeys.filter(face => face !== activeFace)
-  select.innerHTML = options.map(face => '<option value="' + face + '">' + face.charAt(0).toUpperCase() + face.slice(1) + '</option>').join('')
-}
-
 function updatePreviewTextures() {
   if (!materials.length) return
   const order = ['right', 'left', 'top', 'bottom', 'front', 'back']
