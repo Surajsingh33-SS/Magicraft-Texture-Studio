@@ -878,6 +878,30 @@ const cropCanvas = cropDialog.querySelector('#crop-canvas')
 const cropCtx = cropCanvas.getContext('2d')
 const cropHandleSize = 18
 
+function updateCropZoomLimits() {
+  if (!cropView || !cropSelection) return
+  const slider = cropDialog.querySelector('#crop-zoom-slider')
+  // Keep the image large enough to cover the square selection, even when zoomed out.
+  const minimumZoom = Math.max(
+    cropSelection.size / (cropView.baseScale * (cropImage.naturalWidth || cropImage.width)),
+    cropSelection.size / (cropView.baseScale * (cropImage.naturalHeight || cropImage.height))
+  )
+  slider.min = String(Math.max(1, Math.ceil(minimumZoom * 100)))
+  slider.max = '1000'
+  if (cropZoom < minimumZoom) {
+    const ratio = minimumZoom / cropZoom
+    const centerX = cropView.x + cropView.width / 2
+    const centerY = cropView.y + cropView.height / 2
+    cropView.width *= ratio
+    cropView.height *= ratio
+    cropView.scale *= ratio
+    cropView.x = centerX - cropView.width / 2
+    cropView.y = centerY - cropView.height / 2
+    cropZoom = minimumZoom
+  }
+  slider.value = String(Math.round(cropZoom * 100))
+  cropDialog.querySelector('#crop-zoom-value').textContent = Math.round(cropZoom * 100) + '%'
+}
 function clampPhotoToFrame() {
   if (!cropView || !cropSelection) return
   const v = cropView, s = cropSelection
@@ -921,8 +945,7 @@ function openCropDialog(image) {
   const height = image.height * scale
   cropSelection = { x: (cropCanvas.width - 420) / 2, y: (cropCanvas.height - 420) / 2, size: 420 }
   cropView = { x: (cropCanvas.width - width) / 2, y: (cropCanvas.height - height) / 2, width, height, scale, baseScale }
-  cropDialog.querySelector('#crop-zoom-slider').value = '100'
-  cropDialog.querySelector('#crop-zoom-value').textContent = '100%'
+  updateCropZoomLimits()
   clampPhotoToFrame()
   cropDialog.classList.add('is-open')
   drawCropPreview()
@@ -986,6 +1009,7 @@ cropCanvas.addEventListener('pointermove', event => {
     cropSelection.size = size
     cropSelection.x = Math.max(0, Math.min(cropCanvas.width-size, cropSelection.x))
     cropSelection.y = Math.max(0, Math.min(cropCanvas.height-size, cropSelection.y))
+    updateCropZoomLimits()
     clampPhotoToFrame()
   }
   drawCropPreview()
@@ -994,7 +1018,7 @@ cropCanvas.addEventListener('pointerup', () => { cropDrag = null })
 cropCanvas.addEventListener('pointercancel', () => { cropDrag = null })
 cropDialog.querySelector('#crop-zoom-slider').addEventListener('input', event => {
   if (!cropView) return
-  const nextZoom = Number(event.target.value) / 100
+  const nextZoom = Math.max(Number(event.target.min), Math.min(Number(event.target.max), Number(event.target.value))) / 100
   const centerX = cropView.x + cropView.width / 2
   const centerY = cropView.y + cropView.height / 2
   const ratio = nextZoom / cropZoom
