@@ -165,6 +165,31 @@ function torchGeometry(THREE, wallMounted = false) {
   return buildGeometry(THREE, surfaces);
 }
 
+function buttonGeometry(THREE) {
+  const surfaces = [];
+  // Small mounted button on the front face.
+  surfaces.push(...boxSurfaces(-0.28, -0.28, 0.68, 0.28, 0.28, 0.9));
+  return buildGeometry(THREE, surfaces);
+}
+
+function pressurePlateGeometry(THREE) {
+  const surfaces = [];
+  // Thin plate resting directly on the block's top surface.
+  surfaces.push(...boxSurfaces(-1, 0.82, -1, 1, 1, 1));
+  return buildGeometry(THREE, surfaces);
+}
+
+function ladderGeometry(THREE) {
+  const surfaces = [];
+  const addBox = (x0,y0,z0,x1,y1,z1) => surfaces.push(...boxSurfaces(x0,y0,z0,x1,y1,z1));
+  addBox(-0.82, -1, 0.78, -0.68, 1, 0.92);
+  addBox(0.68, -1, 0.78, 0.82, 1, 0.92);
+  for (const y of [-0.72, -0.24, 0.24, 0.72]) {
+    addBox(-0.68, y, 0.78, 0.68, y + 0.1, 0.92);
+  }
+  return buildGeometry(THREE, surfaces);
+}
+
 export function createModelGeometry(THREE, layoutId) {
   if (layoutId === 'slab') return slabGeometry(THREE);
   if (layoutId === 'stairs') return stairsGeometry(THREE);
@@ -175,5 +200,8 @@ export function createModelGeometry(THREE, layoutId) {
   if (layoutId === 'sign') return signGeometry(THREE);
   if (layoutId === 'torch') return torchGeometry(THREE);
   if (layoutId === 'wall-torch') return torchGeometry(THREE, true);
+  if (layoutId === 'button') return buttonGeometry(THREE);
+  if (layoutId === 'pressure-plate') return pressurePlateGeometry(THREE);
+  if (layoutId === 'ladder') return ladderGeometry(THREE);
   return new THREE.BoxGeometry(2, 2, 2);
 }
