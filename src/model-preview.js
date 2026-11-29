@@ -106,15 +106,21 @@ function boxSurfaces(x0, y0, z0, x1, y1, z1) {
 function fenceGeometry(THREE, gate = false) {
   const surfaces = [];
   const addBox = (x0,y0,z0,x1,y1,z1) => surfaces.push(...boxSurfaces(x0,y0,z0,x1,y1,z1));
-  // A connected fence preview: central post and rails in all four directions.
-  addBox(-0.2, -1, -0.2, 0.2, 1, 0.2);
   if (gate) {
-    // A closed gate preview has two posts and two rails across the opening.
-    addBox(-1, -1, -0.16, -0.78, 1, 0.16);
-    addBox(0.78, -1, -0.16, 1, 1, 0.16);
-    addBox(-0.78, -0.62, -0.12, 0.78, -0.42, 0.12);
-    addBox(-0.78, 0.38, -0.12, 0.78, 0.58, 0.12);
+    // Minecraft's closed gate is one panel inside the block, not a freestanding
+    // fence with ground-reaching side posts. Reference model: 16x16x16 pixels.
+    const px = value => -1 + value / 8;
+    addBox(px(0), px(5), px(7), px(2), px(16), px(9));
+    addBox(px(14), px(5), px(7), px(16), px(16), px(9));
+    addBox(px(6), px(6), px(7), px(8), px(15), px(9));
+    addBox(px(8), px(6), px(7), px(10), px(15), px(9));
+    addBox(px(2), px(6), px(7), px(6), px(9), px(9));
+    addBox(px(2), px(12), px(7), px(6), px(15), px(9));
+    addBox(px(10), px(6), px(7), px(14), px(9), px(9));
+    addBox(px(10), px(12), px(7), px(14), px(15), px(9));
   } else {
+    // A connected fence preview: central post and rails in all four directions.
+    addBox(-0.2, -1, -0.2, 0.2, 1, 0.2);
     for (const y of [-0.58, 0.38]) {
       addBox(-1, y, -0.12, -0.2, y + 0.2, 0.12);
       addBox(0.2, y, -0.12, 1, y + 0.2, 0.12);
@@ -125,10 +131,49 @@ function fenceGeometry(THREE, gate = false) {
   return buildGeometry(THREE, surfaces);
 }
 
+function doorGeometry(THREE) {
+  const surfaces = [];
+  // Closed door panel: full block height, thin depth, full-block UV projection.
+  surfaces.push(...boxSurfaces(-1, -1, 0.625, 1, 1, 1));
+  return buildGeometry(THREE, surfaces);
+}
+
+function trapdoorGeometry(THREE) {
+  const surfaces = [];
+  // Default preview state is closed and horizontal, at the bottom of the block.
+  surfaces.push(...boxSurfaces(-1, -1, -1, 1, -0.625, 1));
+  return buildGeometry(THREE, surfaces);
+}
+
+function signGeometry(THREE) {
+  const surfaces = [];
+  const addBox = (x0,y0,z0,x1,y1,z1) => surfaces.push(...boxSurfaces(x0,y0,z0,x1,y1,z1));
+  addBox(-0.88, -0.12, -0.12, 0.88, 0.72, 0.12);
+  addBox(-0.08, -1, -0.07, 0.08, -0.12, 0.07);
+  return buildGeometry(THREE, surfaces);
+}
+
+function torchGeometry(THREE, wallMounted = false) {
+  const surfaces = [];
+  if (wallMounted) {
+    surfaces.push(...boxSurfaces(-0.72, -0.35, 0.18, -0.42, 0.62, 0.42));
+    surfaces.push(...boxSurfaces(-0.66, 0.48, 0.16, -0.34, 0.78, 0.48));
+  } else {
+    surfaces.push(...boxSurfaces(-0.12, -0.82, -0.12, 0.12, 0.55, 0.12));
+    surfaces.push(...boxSurfaces(-0.17, 0.45, -0.17, 0.17, 0.82, 0.17));
+  }
+  return buildGeometry(THREE, surfaces);
+}
+
 export function createModelGeometry(THREE, layoutId) {
   if (layoutId === 'slab') return slabGeometry(THREE);
   if (layoutId === 'stairs') return stairsGeometry(THREE);
   if (layoutId === 'fence') return fenceGeometry(THREE);
   if (layoutId === 'fence-gate') return fenceGeometry(THREE, true);
+  if (layoutId === 'door') return doorGeometry(THREE);
+  if (layoutId === 'trapdoor') return trapdoorGeometry(THREE);
+  if (layoutId === 'sign') return signGeometry(THREE);
+  if (layoutId === 'torch') return torchGeometry(THREE);
+  if (layoutId === 'wall-torch') return torchGeometry(THREE, true);
   return new THREE.BoxGeometry(2, 2, 2);
 }
