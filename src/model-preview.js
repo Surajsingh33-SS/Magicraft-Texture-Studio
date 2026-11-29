@@ -17,7 +17,7 @@ function projectUv(face, point, uvStyle = 'standard') {
     return [u, face === 'top' && orientable ? 1 - v : v];
   }
   const horizontal = face === 'left' || face === 'right' ? (point.z + 1) / 2 : (point.x + 1) / 2;
-  const height = uvStyle === 'door' ? (point.y + 2) / 4 : (point.y + 1) / 2;
+  const height = uvStyle === 'door' ? 1 - (point.y + 2) / 4 : (point.y + 1) / 2;
   // Vanilla's orientable template maps the 3-pixel side strip from texture rows 0–3;
   // the standard template maps it from rows 16–13.
   return [horizontal, orientable ? height : 1 - height];
