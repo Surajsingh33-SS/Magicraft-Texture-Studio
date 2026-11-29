@@ -407,5 +407,22 @@ export function createModelGeometry(THREE, layoutId, asset = null) {
   if (layoutId === 'button') return buttonGeometry(THREE);
   if (layoutId === 'pressure-plate') return pressurePlateGeometry(THREE);
   if (layoutId === 'ladder') return ladderGeometry(THREE);
+  if (layoutId === 'pane') return paneGeometry(THREE);
+  if (layoutId === 'wall') return wallGeometry(THREE);
+  if (layoutId === 'rail') return railGeometry(THREE);
+  if (layoutId === 'lever') return leverGeometry(THREE);
+  if (layoutId === 'chain') return chainGeometry(THREE);
+  if (layoutId === 'lantern') return lanternGeometry(THREE);
+  if (layoutId === 'candle') return candleGeometry(THREE);
+  if (layoutId === 'hanging-sign') return hangingSignGeometry(THREE);
+  if (layoutId === 'bed') return bedGeometry(THREE);
+  if (layoutId === 'campfire') return campfireGeometry(THREE);
+  if (layoutId === 'bell') return bellGeometry(THREE);
+  if (layoutId === 'chest') return chestGeometry(THREE);
+  if (layoutId === 'shelf') return shelfGeometry(THREE);
+  if (layoutId === 'scaffolding') return scaffoldingGeometry(THREE);
+  if (layoutId === 'workstation') return workstationGeometry(THREE);
+  if (layoutId === 'banner') return bannerGeometry(THREE);
+  if (layoutId === 'boat') return boatGeometry(THREE);
   return new THREE.BoxGeometry(2, 2, 2);
 }
