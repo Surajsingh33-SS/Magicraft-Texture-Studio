@@ -1,7 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { ASSET_CATALOG, ASSET_CATALOG_VERSION } from './asset-catalog.js'
+import { ASSET_CATALOG, ASSET_CATALOG_VERSION, MAGICRAFT_BLOCK_IDS } from './asset-catalog.js'
 import { resolveModelLayout } from './model-layouts.js'
 import { createModelGeometry } from './model-preview.js'
 
@@ -73,22 +73,12 @@ app.innerHTML = `
       <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Asset setup</h2></div><span class="panel-icon">▦</span></div>
       <label class="field-label" for="block-name">Asset name</label>
       <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
-      <label class="field-label" id="game-block-id-label" for="game-block-id">Magicraft block identity</label>
-      <select class="select-input" id="game-block-id">
+      <label class="field-label" id="game-block-id-label" for="game-block-id-search">Magicraft block identity</label>
+      <input class="text-input" id="game-block-id-search" type="search" placeholder="Search supported Magicraft blocks…" autocomplete="off" />
+      <select class="select-input" id="game-block-id" size="5" aria-label="Choose a supported Magicraft block">
         <option value="">Choose a Magicraft block…</option>
-        <option value="grass">Grass</option><option value="dirt">Dirt</option><option value="stone">Stone</option>
-        <option value="oak_log">Oak Log</option><option value="leaf">Leaves</option><option value="oak_planks">Oak Planks</option>
-        <option value="spruce_log">Spruce Log</option><option value="spruce_planks">Spruce Planks</option>
-        <option value="birch_log">Birch Log</option><option value="birch_planks">Birch Planks</option>
-        <option value="jungle_log">Jungle Log</option><option value="jungle_planks">Jungle Planks</option>
-        <option value="acacia_log">Acacia Log</option><option value="acacia_planks">Acacia Planks</option>
-        <option value="dark_oak_log">Dark Oak Log</option><option value="dark_oak_planks">Dark Oak Planks</option>
-        <option value="mangrove_log">Mangrove Log</option><option value="mangrove_planks">Mangrove Planks</option>
-        <option value="cherry_log">Cherry Log</option><option value="cherry_planks">Cherry Planks</option>
-        <option value="pale_oak_log">Pale Oak Log</option><option value="pale_oak_planks">Pale Oak Planks</option>
-        <option value="crimson_log">Crimson Log</option><option value="crimson_planks">Crimson Planks</option>
-        <option value="warped_log">Warped Log</option><option value="warped_planks">Warped Planks</option>
       </select>
+      <p class="muted small-copy" id="game-block-id-count"></p>
       <label class="field-label" for="block-type">Starting template</label>
       <select class="select-input" id="block-type">
         <option value="grass">Grass block</option>
@@ -420,19 +410,46 @@ function flushProjectAutosaveBeforeSwitch() {
   saveProjectAutosaveNow()
 }
 
+const gameBlockIdSelect = document.querySelector('#game-block-id')
+const gameBlockIdSearch = document.querySelector('#game-block-id-search')
+const gameBlockIdCount = document.querySelector('#game-block-id-count')
+const gameBlockLabels = Object.fromEntries(MAGICRAFT_BLOCK_IDS.map(id => [
+  id, titleCaseAssetName(id)
+]))
+function renderGameBlockIdentityOptions() {
+  const query = gameBlockIdSearch.value.trim().toLowerCase()
+  const selected = gameBlockIdSelect.value
+  const matches = MAGICRAFT_BLOCK_IDS.filter(id =>
+    id.includes(query) || gameBlockLabels[id].toLowerCase().includes(query)
+  )
+  gameBlockIdSelect.innerHTML = '<option value="">Choose a Magicraft block…</option>' +
+    matches.map(id => '<option value="' + escapeAssetText(id) + '">' +
+      escapeAssetText(gameBlockLabels[id]) + ' · ' + escapeAssetText(id) + '</option>').join('')
+  if (matches.includes(selected)) gameBlockIdSelect.value = selected
+  gameBlockIdCount.textContent = query
+    ? matches.length + ' of ' + MAGICRAFT_BLOCK_IDS.length + ' supported block identities'
+    : MAGICRAFT_BLOCK_IDS.length + ' supported block identities'
+}
+renderGameBlockIdentityOptions()
+gameBlockIdSearch.addEventListener('input', renderGameBlockIdentityOptions)
+
 function updateSyncAvailability(asset, selectMatchingAsset = false) {
-  const idSelect = document.querySelector('#game-block-id')
   const syncButton = document.querySelector('#sync-game')
-  const hasMapping = Boolean(asset && [...idSelect.options].some(option => option.value === asset.name))
-  if (selectMatchingAsset) idSelect.value = hasMapping ? asset.name : ''
-  const canSync = (!asset || asset.kind === 'block') && Boolean(idSelect.value)
+  const hasMapping = Boolean(asset && MAGICRAFT_BLOCK_IDS.includes(asset.name))
+  if (selectMatchingAsset) {
+    gameBlockIdSelect.value = hasMapping ? asset.name : ''
+    gameBlockIdSearch.value = ''
+    renderGameBlockIdentityOptions()
+    gameBlockIdSelect.value = hasMapping ? asset.name : ''
+  }
+  const canSync = (!asset || asset.kind === 'block') && Boolean(gameBlockIdSelect.value)
   syncButton.disabled = !canSync
   syncButton.title = canSync ? '' : asset && asset.kind !== 'block'
     ? 'Only block textures can be synced to Magicraft.'
     : 'Choose a supported Magicraft block identity before syncing.'
 }
 
-document.querySelector('#game-block-id').addEventListener('change', () => {
+gameBlockIdSelect.addEventListener('change', () => {
   updateSyncAvailability(currentAsset)
 })
 
