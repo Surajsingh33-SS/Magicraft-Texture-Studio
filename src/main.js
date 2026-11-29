@@ -188,7 +188,8 @@ const faceNames = ['Top', 'Bottom', 'Front', 'Back', 'Left', 'Right']
 const faceKeys = ['top', 'bottom', 'front', 'back', 'left', 'right']
 const sizeOptions = [8, 16, 32, 64, 128]
 let resolution = 16
-let activeFace = 'top'\nlet selectedFaces = new Set(['top'])
+let activeFace = 'top'
+let selectedFaces = new Set(['top'])
 let activeTool = 'pencil'
 let showGrid = true
 let currentColor = '#6fa84a'
