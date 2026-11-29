@@ -91,8 +91,44 @@ function stairsGeometry(THREE) {
   ]);
 }
 
+
+function boxSurfaces(x0, y0, z0, x1, y1, z1) {
+  return [
+    { face: 'top', normal: [0, 1, 0], points: [p(x0,y1,z0),p(x1,y1,z0),p(x1,y1,z1),p(x0,y1,z1)] },
+    { face: 'bottom', normal: [0, -1, 0], points: [p(x0,y0,z1),p(x1,y0,z1),p(x1,y0,z0),p(x0,y0,z0)] },
+    { face: 'front', normal: [0, 0, 1], points: [p(x0,y0,z1),p(x1,y0,z1),p(x1,y1,z1),p(x0,y1,z1)] },
+    { face: 'back', normal: [0, 0, -1], points: [p(x1,y0,z0),p(x0,y0,z0),p(x0,y1,z0),p(x1,y1,z0)] },
+    { face: 'right', normal: [1, 0, 0], points: [p(x1,y0,z1),p(x1,y0,z0),p(x1,y1,z0),p(x1,y1,z1)] },
+    { face: 'left', normal: [-1, 0, 0], points: [p(x0,y0,z0),p(x0,y0,z1),p(x0,y1,z1),p(x0,y1,z0)] }
+  ];
+}
+
+function fenceGeometry(THREE, gate = false) {
+  const surfaces = [];
+  const addBox = (x0,y0,z0,x1,y1,z1) => surfaces.push(...boxSurfaces(x0,y0,z0,x1,y1,z1));
+  // A connected fence preview: central post and rails in all four directions.
+  addBox(-0.2, -1, -0.2, 0.2, 1, 0.2);
+  if (gate) {
+    // A closed gate preview has two posts and two rails across the opening.
+    addBox(-1, -1, -0.16, -0.78, 1, 0.16);
+    addBox(0.78, -1, -0.16, 1, 1, 0.16);
+    addBox(-0.78, -0.62, -0.12, 0.78, -0.42, 0.12);
+    addBox(-0.78, 0.38, -0.12, 0.78, 0.58, 0.12);
+  } else {
+    for (const y of [-0.58, 0.38]) {
+      addBox(-1, y, -0.12, -0.2, y + 0.2, 0.12);
+      addBox(0.2, y, -0.12, 1, y + 0.2, 0.12);
+      addBox(-0.12, y, -1, 0.12, y + 0.2, -0.2);
+      addBox(-0.12, y, 0.2, 0.12, y + 0.2, 1);
+    }
+  }
+  return buildGeometry(THREE, surfaces);
+}
+
 export function createModelGeometry(THREE, layoutId) {
   if (layoutId === 'slab') return slabGeometry(THREE);
   if (layoutId === 'stairs') return stairsGeometry(THREE);
+  if (layoutId === 'fence') return fenceGeometry(THREE);
+  if (layoutId === 'fence-gate') return fenceGeometry(THREE, true);
   return new THREE.BoxGeometry(2, 2, 2);
 }
