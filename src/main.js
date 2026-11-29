@@ -68,7 +68,7 @@ app.innerHTML = `
 
   <main class="workspace">
     <aside class="left-panel panel">
-      <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Block setup</h2></div><span class="panel-icon">▦</span></div>
+      <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Asset setup</h2></div><span class="panel-icon">▦</span></div>
       <label class="field-label" for="block-name">Asset name</label>
       <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
       <label class="field-label" id="game-block-id-label" for="game-block-id">Magicraft block identity</label>
@@ -146,7 +146,7 @@ app.innerHTML = `
 
     <aside class="right-panel">
       <section class="preview-panel panel">
-        <div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h2>3D block</h2></div><button class="icon-button" id="reset-view" title="Reset camera" aria-label="Reset camera">⟳</button></div>
+        <div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h2 id="preview-title">3D block</h2></div><button class="icon-button" id="reset-view" title="Reset camera" aria-label="Reset camera">⟳</button></div>
         <div class="preview-stage" id="preview3d"><div class="preview-loading" id="preview-fallback">Preparing 3D preview…</div></div>
         <div class="preview-controls"><span><i class="live-dot"></i> LIVE SYNC</span><span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div>
       </section>
@@ -228,9 +228,9 @@ function escapeAssetText(value) {
 function assetGlyph(asset) {
   if (asset.kind === 'plant') return '✿'
   if (asset.kind === 'item') return '◇'
-  if (asset.category.includes('Wood')) return '▥'
-  if (asset.category.includes('Ore')) return '◆'
-  if (asset.category.includes('Food')) return '●'
+  if ((asset.category || '').includes('Wood')) return '▥'
+  if ((asset.category || '').includes('Ore')) return '◆'
+  if ((asset.category || '').includes('Food')) return '●'
   return '▦'
 }
 function renderAssetLibrary() {
@@ -314,6 +314,7 @@ function openAssetInEditor(asset) {
   }
   currentAsset = { ...asset }
   setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
+  document.querySelector('#preview-title').textContent = asset.kind === 'block' ? '3D block' : '2D sprite'
   const idSelect = document.querySelector('#game-block-id')
   const hasGameMapping = [...idSelect.options].some(option => option.value === asset.name)
   if (hasGameMapping) idSelect.value = asset.name
@@ -866,10 +867,12 @@ document.querySelector('#project-input').addEventListener('change', async event 
     document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
     currentAsset = data.asset || null
     const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
+    previewMode = isSpriteAsset ? 'sprite' : 'block'
     app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
     history = []
     renderAll()
-    setPreviewMode(isSpriteAsset ? 'sprite' : 'block')
+    setPreviewMode(previewMode)
+    document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : '3D block'
     const canSyncLoadedAsset = !currentAsset || (currentAsset.kind === 'block' && [...document.querySelector('#game-block-id').options].some(option => option.value === currentAsset.name))
     document.querySelector('#sync-game').disabled = !canSyncLoadedAsset
     document.querySelector('#save-status').textContent = 'Project opened'
