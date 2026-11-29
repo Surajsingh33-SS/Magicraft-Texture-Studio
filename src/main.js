@@ -442,12 +442,15 @@ function openAssetInEditor(asset) {
   if (savedProject) {
     applyProjectData(savedProject)
   } else {
-    currentAsset = { ...asset }
+    const layoutId = resolveModelLayout(asset).id
+    const isModelAsset = asset.kind === 'block' || layoutId === 'boat'
+
+    // Resolve the selected model before initializing its canvases. Door setup,
+    // canvas rendering and the part controls all depend on isDoorAsset().
+    currentAsset = { ...asset, modelLayoutId: layoutId }
     const name = titleCaseAssetName(asset.name)
     document.querySelector('#block-name').value = name
     document.querySelector('#project-title').textContent = name
-    const layoutId = resolveModelLayout(asset).id
-    const isModelAsset = asset.kind === 'block' || layoutId === 'boat'
     const template = asset.kind === 'block' ? defaultTemplateForAsset(asset) : 'blank'
     document.querySelector('#block-type').value = template
     if (isModelAsset) {
@@ -461,8 +464,8 @@ function openAssetInEditor(asset) {
       setupSpriteTemplate()
       app.classList.add('sprite-mode')
     }
-    currentAsset = { ...asset, modelLayoutId: layoutId }
     setPreviewMode(isModelAsset ? 'block' : 'sprite')
+    if (layoutId === 'door') updatePreviewTextures()
     document.querySelector('#preview-title').textContent = isModelAsset ? (layoutId === 'boat' ? '3D boat' : '3D block') : '2D sprite'
     updateSyncAvailability(asset, true)
   }
