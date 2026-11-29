@@ -1432,17 +1432,24 @@ async function syncToMagicraft() {
   const status = document.querySelector('#save-status')
   const blockId = document.querySelector('#game-block-id').value
   const blockName = document.querySelector('#block-name').value || blockId
+  captureActiveDoorPart()
   const faces = Object.fromEntries(faceKeys.map(face => [
     face,
     groupCanvases[groups[face]].toDataURL('image/png')
   ]))
+  const doorTextureParts = isDoorAsset() && doorParts
+    ? Object.fromEntries(['upper', 'lower'].map(part => [part, Object.fromEntries(faceKeys.map(face => [
+        face,
+        doorParts[part].groupCanvases[doorParts[part].groups[face]].toDataURL('image/png')
+      ]))]))
+    : undefined
   button.disabled = true
   button.textContent = 'Syncing…'
   try {
     const response = await fetch('http://127.0.0.1:5174/api/texture-library/block', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ blockId, blockName, resolution, faces })
+      body: JSON.stringify({ blockId, blockName, resolution, faces, doorParts: doorTextureParts })
     })
     const result = await response.json()
     if (!response.ok || !result.ok) throw new Error(result.error || 'The game bridge rejected this texture.')
