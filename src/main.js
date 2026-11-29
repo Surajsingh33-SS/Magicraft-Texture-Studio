@@ -195,6 +195,8 @@ let previewMode = 'block'
 const CUSTOM_ASSET_STORAGE_KEY = 'magicraft.texture-studio.custom-assets.v1'
 const PROJECT_AUTOSAVE_KEY = 'magicraft.texture-studio.active-project.v1'
 let autosaveTimer = null
+let autosaveDirty = false
+let autosaveBlocked = false
 let customAssets = loadCustomAssets()
 let filteredAssets = []
 let assetVisibleCount = 120
@@ -1013,9 +1015,11 @@ function applyProjectData(data) {
 }
 
 function saveProjectAutosaveNow() {
+  if (autosaveBlocked || !autosaveDirty) return false
   if (!Object.keys(groupCanvases).length || faceKeys.some(face => !groups[face] || !groupCanvases[groups[face]])) return false
   try {
     localStorage.setItem(PROJECT_AUTOSAVE_KEY, JSON.stringify({ ...projectData(), autosavedAt: new Date().toISOString() }))
+    autosaveDirty = false
     document.querySelector('#save-status').textContent = 'Autosaved locally'
     return true
   } catch (error) {
@@ -1026,6 +1030,8 @@ function saveProjectAutosaveNow() {
 }
 
 function scheduleProjectAutosave() {
+  autosaveBlocked = false
+  autosaveDirty = true
   if (autosaveTimer) clearTimeout(autosaveTimer)
   document.querySelector('#save-status').textContent = 'Saving locally…'
   autosaveTimer = setTimeout(() => {
@@ -1041,9 +1047,12 @@ function restoreAutosavedProject() {
     if (!raw) return false
     saved = JSON.parse(raw)
     applyProjectData(saved)
+    autosaveDirty = false
+    autosaveBlocked = false
     document.querySelector('#save-status').textContent = 'Restored autosave'
     return true
   } catch (error) {
+    autosaveBlocked = true
     console.warn('Could not restore the local project autosave:', error)
     document.querySelector('#save-status').textContent = 'Autosave recovery failed'
     return false
@@ -1068,9 +1077,11 @@ function downloadBlob(blob, filename) {
 }
 document.querySelector('#save-project').addEventListener('click', () => {
   const data = projectData()
-  saveProjectAutosaveNow()
+  autosaveBlocked = false
+  autosaveDirty = true
+  const locallySaved = saveProjectAutosaveNow()
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), (data.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.mtexture.json')
-  document.querySelector('#save-status').textContent = 'Project exported'
+  document.querySelector('#save-status').textContent = locallySaved ? 'Project exported · autosaved' : 'Project exported · local save unavailable'
 })
 document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-input').click())
 document.querySelector('#project-input').addEventListener('change', async event => {
