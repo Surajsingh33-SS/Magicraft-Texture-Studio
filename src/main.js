@@ -191,10 +191,10 @@ let groupCanvases = {}
 let renderer, scene, camera, controls, cube, materials = []
 let currentAsset = null
 let previewMode = 'block'
+const CUSTOM_ASSET_STORAGE_KEY = 'magicraft.texture-studio.custom-assets.v1'
 let customAssets = loadCustomAssets()
 let filteredAssets = []
 let assetVisibleCount = 120
-const CUSTOM_ASSET_STORAGE_KEY = 'magicraft.texture-studio.custom-assets.v1'
 
 const makeCanvas = (size, color = '#00000000') => {
   const canvas = document.createElement('canvas')
@@ -285,6 +285,7 @@ function closeCustomAssetForm() {
   document.querySelector('#custom-asset-modal').setAttribute('aria-hidden', 'true')
 }
 function setupSpriteTemplate() {
+  previewMode = 'sprite'
   groups = Object.fromEntries(faceKeys.map(face => [face, 'sprite']))
   groupCanvases = { sprite: makeCanvas(resolution) }
   history = []
@@ -437,7 +438,7 @@ function renderCanvas() {
   canvas.classList.toggle('no-grid', !showGrid)
   document.querySelector('#canvas-size').textContent = resolution + ' × ' + resolution + ' PIXELS'
   document.querySelector('#zoom-label').textContent = '1 px = 1 texel'
-  document.querySelector('#active-face-name').textContent = activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
+  document.querySelector('#active-face-name').textContent = currentAsset && currentAsset.kind !== 'block' ? 'Sprite texture' : activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
   document.querySelector('#group-indicator').textContent = 'GROUP ' + activeGroup().toUpperCase()
   const members = faceKeys.filter(face => groups[face] === activeGroup())
   document.querySelector('#group-description').textContent = members.length > 1
@@ -484,7 +485,7 @@ function updatePreviewTextures() {
 function renderAll() {
   renderCanvas()
   updatePreviewTextures()
-  document.querySelector('#faces-ready').textContent = '6 / 6'
+  document.querySelector('#faces-ready').textContent = previewMode === 'sprite' ? '1 / 1' : '6 / 6'
   document.querySelector('#export-size').textContent = resolution + ' × ' + resolution
 }
 
@@ -869,7 +870,8 @@ document.querySelector('#project-input').addEventListener('change', async event 
     history = []
     renderAll()
     setPreviewMode(isSpriteAsset ? 'sprite' : 'block')
-    document.querySelector('#sync-game').disabled = Boolean(isSpriteAsset)
+    const canSyncLoadedAsset = !currentAsset || (currentAsset.kind === 'block' && [...document.querySelector('#game-block-id').options].some(option => option.value === currentAsset.name))
+    document.querySelector('#sync-game').disabled = !canSyncLoadedAsset
     document.querySelector('#save-status').textContent = 'Project opened'
   } catch (error) {
     alert('Could not open project: ' + error.message)
@@ -886,6 +888,7 @@ function exportFace(face) {
 }
 document.querySelector('#export-current').addEventListener('click', () => exportFace(activeFace))
 document.querySelector('#export-all').addEventListener('click', () => {
+  if (previewMode === 'sprite') { exportFace('top'); return }
   faceKeys.forEach((face, index) => setTimeout(() => exportFace(face), index * 180))
 })
 
