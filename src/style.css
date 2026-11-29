@@ -57,7 +57,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .section-divider { height: 1px; background: var(--line); margin: 19px 0; }
 .section-title-row { display: flex; justify-content: space-between; align-items: center; }
 .tiny-count, .group-indicator { color: #87909d; font: 10px var(--mono); }
-.group-indicator { color: var(--accent); background: #b6e36a12; padding: 4px 6px; border-radius: 4px; }
+.group-indicator { color: var(--group-color, var(--accent)); background: color-mix(in srgb, var(--group-color, var(--accent)) 12%, transparent); padding: 4px 6px; border-radius: 4px; }
 .muted { color: var(--muted); }
 .small-copy { font-size: 10px; line-height: 1.55; margin-top: 7px; }
 .face-list { display: grid; gap: 5px; margin-top: 12px; }
