@@ -200,3 +200,47 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .crop-zoom output { color: #c5ef7b; text-align: right; }
 #crop-canvas { cursor: grab; }
 #crop-canvas:active { cursor: grabbing; }
+
+
+/* Asset catalogue */
+.asset-library-modal, .custom-asset-modal { position: fixed; z-index: 50; inset: 0; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(4,6,9,.82); backdrop-filter: blur(9px); }
+.asset-library-modal.is-open, .custom-asset-modal.is-open { display: flex; }
+.asset-library-window { width: min(1120px, 100%); height: min(850px, 100%); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #3a414d; border-radius: 13px; background: #171a20; box-shadow: 0 24px 90px #000b; }
+.asset-library-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 21px 15px; border-bottom: 1px solid var(--line); }
+.asset-library-header h2 { margin: 5px 0 3px; color: var(--text); font: 600 20px 'Space Grotesk', sans-serif; }
+.asset-library-header p { margin: 0; color: var(--muted); font-size: 11px; }
+.asset-library-controls { display: grid; grid-template-columns: minmax(190px,1fr) 155px 190px auto; gap: 9px; padding: 14px 18px 9px; }
+.asset-library-controls .text-input, .asset-library-controls .select-input { height: 38px; }
+.asset-library-count { padding: 2px 19px 10px; color: #87909d; font: 10px var(--mono); }
+.asset-library-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 9px; overflow: auto; padding: 4px 18px 18px; }
+.asset-card { position: relative; min-width: 0; min-height: 132px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px; border: 1px solid #303742; border-radius: 8px; background: #1d222a; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.asset-card:hover { border-color: #829d50; background: #242b2d; transform: translateY(-1px); }
+.asset-card-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 3px; border: 1px solid #414b3c; border-radius: 7px; background: #b6e36a12; color: var(--accent); font-size: 19px; }
+.asset-card strong { max-width: 100%; overflow: hidden; color: #e5e8ed; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.asset-card-category { color: #9ba4b1; font-size: 9px; }
+.asset-card small { max-width: 100%; overflow: hidden; color: #707a88; font: 8px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.asset-card-custom { position: absolute; top: 9px; right: 9px; color: var(--accent); font: 8px var(--mono); }
+.asset-library-empty { grid-column: 1 / -1; padding: 45px 12px; color: var(--muted); text-align: center; font-size: 12px; }
+.asset-library-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 18px; border-top: 1px solid var(--line); color: #77818f; font: 9px var(--mono); }
+.custom-asset-window { width: min(440px, 100%); padding: 0 0 17px; border: 1px solid #3a414d; border-radius: 12px; background: #171a20; box-shadow: 0 24px 90px #000b; }
+.custom-asset-window form { padding: 2px 20px 0; }
+.custom-asset-window .field-label { margin-top: 14px; }
+.custom-asset-window .small-copy { margin: 12px 0 16px; }
+.custom-asset-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.sprite-mode #six-faces-heading, .sprite-mode #six-faces-description, .sprite-mode #face-list, .sprite-mode #faces-divider, .sprite-mode #texture-group-heading, .sprite-mode #group-description, .sprite-mode #split-face, .sprite-mode #link-row, .sprite-mode #game-block-id-label, .sprite-mode #game-block-id { display: none; }
+.sprite-mode .left-panel .panel-heading h2::after { content: ' · SPRITE'; color: var(--accent); font: 9px var(--mono); }
+@media (max-width: 850px) {
+  .asset-library-controls { grid-template-columns: 1fr 1fr; }
+  .asset-library-controls #asset-search { grid-column: 1 / -1; }
+  .asset-library-controls #add-custom-asset { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .asset-library-modal, .custom-asset-modal { padding: 7px; }
+  .asset-library-window { height: 100%; }
+  .asset-library-header { padding: 14px; }
+  .asset-library-controls { grid-template-columns: 1fr; padding: 10px 12px; }
+  .asset-library-controls #asset-search, .asset-library-controls #add-custom-asset { grid-column: auto; }
+  .asset-library-count { padding-inline: 13px; }
+  .asset-library-grid { grid-template-columns: repeat(2, minmax(0,1fr)); padding-inline: 12px; }
+  .asset-library-footer { padding-inline: 12px; font-size: 8px; }
+}
