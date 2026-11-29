@@ -100,6 +100,14 @@ app.innerHTML = `
       <div class="section-title-row" id="six-faces-heading"><span class="eyebrow">SIX FACES</span><span class="tiny-count">06 / 06</span></div>
       <p class="muted small-copy" id="six-faces-description">Choose a face to edit. Link two or more faces to share a texture; up to three color groups are available.</p>
       <div class="face-list" id="face-list"></div>
+      <div class="door-part-switch" id="door-part-switch" hidden>
+        <span class="eyebrow">DOOR SECTION</span>
+        <div class="door-part-buttons">
+          <button type="button" class="button button-outline" data-door-part="upper">Upper half</button>
+          <button type="button" class="button button-outline" data-door-part="lower">Lower half</button>
+        </div>
+        <p class="muted small-copy">Capture each 16 × 16 face once for the upper half, then repeat for the lower half.</p>
+      </div>
       <div class="section-divider" id="faces-divider"></div>
       <div class="section-title-row" id="texture-group-heading"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">INDEPENDENT</span></div>
       <p class="group-description" id="group-description">Select multiple faces, then choose a color to group them together.</p>
@@ -197,6 +205,9 @@ let isDrawing = false
 let history = []
 let groups = {}
 let groupCanvases = {}
+let activeDoorPart = 'lower'
+let doorParts = null
+let doorPreviewCanvases = {}
 let renderer, scene, camera, controls, cube, materials = []
 let currentAsset = null
 let previewMode = 'block'
@@ -438,6 +449,8 @@ function openAssetInEditor(asset) {
     document.querySelector('#block-type').value = template
     if (asset.kind === 'block') {
       setupTemplate(template)
+      if (resolveModelLayout(asset).id === 'door') setupDoorParts()
+      else { doorParts = null; renderDoorPartControls() }
       app.classList.remove('sprite-mode')
     } else {
       setupSpriteTemplate()
@@ -559,6 +572,56 @@ function setupTemplate(type) {
   renderAll()
 }
 
+function isDoorAsset(asset = currentAsset) {
+  return Boolean(asset && asset.kind === 'block' && resolveModelLayout(asset).id === 'door')
+}
+function captureActiveDoorPart() {
+  if (isDoorAsset() && doorParts) {
+    doorParts[activeDoorPart] = { groups: { ...groups }, groupCanvases: { ...groupCanvases } }
+  }
+}
+function loadDoorPart(part) {
+  if (!doorParts || !doorParts[part]) return
+  activeDoorPart = part
+  groups = { ...doorParts[part].groups }
+  groupCanvases = { ...doorParts[part].groupCanvases }
+  selectedFaces = new Set([activeFace])
+  renderDoorPartControls()
+  renderAll()
+}
+function setupDoorParts() {
+  const createPart = prefix => {
+    const nextGroups = {}, nextCanvases = {}
+    faceKeys.forEach(face => {
+      const id = prefix + '-' + face
+      nextGroups[face] = id
+      nextCanvases[id] = makeCanvas(resolution)
+    })
+    return { groups: nextGroups, groupCanvases: nextCanvases }
+  }
+  doorParts = { upper: createPart('door-upper'), lower: createPart('door-lower') }
+  activeDoorPart = 'lower'
+  groups = { ...doorParts.lower.groups }
+  groupCanvases = { ...doorParts.lower.groupCanvases }
+  renderDoorPartControls()
+}
+function renderDoorPartControls() {
+  const control = document.querySelector('#door-part-switch')
+  const visible = isDoorAsset()
+  control.hidden = !visible
+  control.querySelectorAll('[data-door-part]').forEach(button => {
+    button.classList.toggle('button-primary', button.dataset.doorPart === activeDoorPart)
+    button.classList.toggle('button-outline', button.dataset.doorPart !== activeDoorPart)
+    button.setAttribute('aria-pressed', String(button.dataset.doorPart === activeDoorPart))
+  })
+}
+document.querySelector('#door-part-switch').addEventListener('click', event => {
+  const button = event.target.closest('[data-door-part]')
+  if (!button || button.dataset.doorPart === activeDoorPart || !doorParts) return
+  captureActiveDoorPart()
+  loadDoorPart(button.dataset.doorPart)
+  scheduleProjectAutosave()
+})
 function activeGroup() {
   return groups[activeFace]
 }
@@ -670,15 +733,33 @@ function renderFaceButtons() {
 function updatePreviewTextures() {
   if (!materials.length) return
   const order = ['right', 'left', 'top', 'bottom', 'front', 'back']
+  if (isDoorAsset() && doorParts) {
+    captureActiveDoorPart()
+    faceKeys.forEach(face => {
+      let canvas = doorPreviewCanvases[face]
+      if (!canvas || canvas.width !== resolution || canvas.height !== resolution * 2) {
+        canvas = document.createElement('canvas')
+        canvas.width = resolution
+        canvas.height = resolution * 2
+        doorPreviewCanvases[face] = canvas
+      }
+      const ctx = canvas.getContext('2d')
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      const upper = doorParts.upper.groupCanvases[doorParts.upper.groups[face]]
+      const lower = doorParts.lower.groupCanvases[doorParts.lower.groups[face]]
+      ctx.drawImage(upper, 0, 0)
+      ctx.drawImage(lower, 0, resolution)
+    })
+  }
   order.forEach((face, index) => {
-    const canvas = groupCanvases[groups[face]]
+    const canvas = isDoorAsset() && doorParts ? doorPreviewCanvases[face] : groupCanvases[groups[face]]
     const texture = materials[index].map
     texture.image = canvas
     texture.needsUpdate = true
 
     // Empty faces get a preview-only dark placeholder. The source canvas stays
     // fully transparent, so exports and game textures are not changed.
-    const pixels = canvas.getContext('2d').getImageData(0, 0, resolution, resolution).data
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
     let hasPaint = false
     for (let alpha = 3; alpha < pixels.length; alpha += 4) {
       if (pixels[alpha] > 0) {
@@ -693,6 +774,7 @@ function updatePreviewTextures() {
 }
 
 function renderAll() {
+  captureActiveDoorPart()
   renderCanvas()
   updatePreviewTextures()
   document.querySelector('#faces-ready').textContent = previewMode === 'sprite' ? '1 / 1' : '6 / 6'
@@ -821,14 +903,21 @@ document.querySelector('#clear-face-selection').addEventListener('click', () => 
 document.querySelector('#resolution').addEventListener('change', event => {
   const next = Number(event.target.value)
   if (!sizeOptions.includes(next) || next === resolution) return
-  Object.keys(groupCanvases).forEach(id => {
+  captureActiveDoorPart()
+  const resizeCanvases = canvases => Object.keys(canvases).forEach(id => {
     const resized = makeCanvas(next)
     const ctx = resized.getContext('2d')
     ctx.imageSmoothingEnabled = false
-    ctx.drawImage(groupCanvases[id], 0, 0, next, next)
-    groupCanvases[id] = resized
+    ctx.drawImage(canvases[id], 0, 0, next, next)
+    canvases[id] = resized
   })
+  resizeCanvases(groupCanvases)
+  if (doorParts) {
+    resizeCanvases(doorParts.upper.groupCanvases)
+    resizeCanvases(doorParts.lower.groupCanvases)
+  }
   resolution = next
+  doorPreviewCanvases = {}
   history = []
   renderAll()
   scheduleProjectAutosave()
@@ -1090,14 +1179,25 @@ document.querySelector('#image-input').addEventListener('change', event => {
   image.src = url
 })
 
+function serializeDoorPart(part) {
+  const partData = doorParts?.[part]
+  if (!partData) return null
+  const textures = {}
+  for (const id of new Set(Object.values(partData.groups))) {
+    const pixels = partData.groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution).data
+    textures[id] = Array.from(pixels)
+  }
+  return { groups: { ...partData.groups }, textures }
+}
 function projectData() {
+  captureActiveDoorPart()
   const unique = [...new Set(Object.values(groups))]
   const textures = {}
   unique.forEach(id => {
     const data = groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution).data
     textures[id] = Array.from(data)
   })
-  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, activeFace, groups, textures, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, modelLayoutId: resolveModelLayout(currentAsset).id, custom: Boolean(currentAsset.custom) } : null }
+  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, activeFace, groups, textures, activeDoorPart, doorParts: isDoorAsset() && doorParts ? { upper: serializeDoorPart('upper'), lower: serializeDoorPart('lower') } : null, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, modelLayoutId: resolveModelLayout(currentAsset).id, custom: Boolean(currentAsset.custom) } : null }
 }
 
 function validateProjectData(data) {
@@ -1147,6 +1247,25 @@ function applyProjectData(data) {
   document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
   currentAsset = data.asset && typeof data.asset === 'object' ? { ...data.asset } : null
   if (currentAsset) currentAsset.modelLayoutId = resolveModelLayout(currentAsset).id
+  doorParts = null
+  if (isDoorAsset() && data.doorParts?.upper && data.doorParts?.lower) {
+    const restorePart = part => {
+      const source = data.doorParts[part], canvases = {}
+      for (const id of new Set(Object.values(source.groups))) {
+        const canvas = makeCanvas(data.resolution)
+        canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(source.textures[id]), data.resolution, data.resolution), 0, 0)
+        canvases[id] = canvas
+      }
+      return { groups: { ...source.groups }, groupCanvases: canvases }
+    }
+    doorParts = { upper: restorePart('upper'), lower: restorePart('lower') }
+    activeDoorPart = data.activeDoorPart === 'upper' ? 'upper' : 'lower'
+    groups = { ...doorParts[activeDoorPart].groups }
+    groupCanvases = { ...doorParts[activeDoorPart].groupCanvases }
+  } else if (isDoorAsset()) {
+    setupDoorParts()
+  }
+  renderDoorPartControls()
   const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
   previewMode = isSpriteAsset ? 'sprite' : 'block'
   app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
