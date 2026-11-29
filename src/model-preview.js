@@ -131,17 +131,38 @@ function fenceGeometry(THREE, gate = false) {
   return buildGeometry(THREE, surfaces);
 }
 
-function doorGeometry(THREE) {
+function bevelledDoorSurfaces() {
   const surfaces = [];
-  // Closed door panel: full block height, thin depth, full-block UV projection.
-  surfaces.push(...boxSurfaces(-1, -1, 0.625, 1, 1, 1));
-  return buildGeometry(THREE, surfaces);
+  const back = 0.625, outer = 1, bevel = 0.82;
+  const inset = 0.72;
+  // Back and outer edges retain a thin, full-height door slab.
+  surfaces.push(...boxSurfaces(-1, -1, back, 1, 1, outer).filter(surface => surface.face !== 'front'));
+  // Raised wooden perimeter and slanted transition into the recessed centre.
+  surfaces.push({ face: 'front', normal: [0, 0, 1], points: [p(-1,-1,outer),p(1,-1,outer),p(inset,-inset,bevel),p(-inset,-inset,bevel)] });
+  surfaces.push({ face: 'front', normal: [0, 0, 1], points: [p(1,-1,outer),p(1,1,outer),p(inset,inset,bevel),p(inset,-inset,bevel)] });
+  surfaces.push({ face: 'front', normal: [0, 0, 1], points: [p(1,1,outer),p(-1,1,outer),p(-inset,inset,bevel),p(inset,inset,bevel)] });
+  surfaces.push({ face: 'front', normal: [0, 0, 1], points: [p(-1,1,outer),p(-1,-1,outer),p(-inset,-inset,bevel),p(-inset,inset,bevel)] });
+  surfaces.push({ face: 'front', normal: [0, 0, 1], points: [p(-inset,-inset,bevel),p(inset,-inset,bevel),p(inset,inset,bevel),p(-inset,inset,bevel)] });
+  return surfaces;
+}
+
+function doorGeometry(THREE) {
+  // Default closed door: a thin slab with a bevelled wooden frame and inset panel.
+  return buildGeometry(THREE, bevelledDoorSurfaces());
 }
 
 function trapdoorGeometry(THREE) {
   const surfaces = [];
-  // Default preview state is closed and horizontal, at the bottom of the block.
-  surfaces.push(...boxSurfaces(-1, -1, -1, 1, -0.625, 1));
+  const bottom = -1, top = -0.625, insetTop = -0.78;
+  const inset = 0.72;
+  // Underside and outside edges of the thin trapdoor.
+  surfaces.push(...boxSurfaces(-1, bottom, -1, 1, top, 1).filter(surface => surface.face !== 'top'));
+  // Wooden border slopes inward to a thinner, recessed centre panel.
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,-1),p(1,top,-1),p(inset,insetTop,-inset),p(-inset,insetTop,-inset)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,-1),p(1,top,1),p(inset,insetTop,inset),p(inset,insetTop,-inset)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,1),p(-1,top,1),p(-inset,insetTop,inset),p(inset,insetTop,inset)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,1),p(-1,top,-1),p(-inset,insetTop,-inset),p(-inset,insetTop,inset)] });
+  surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-inset,insetTop,-inset),p(inset,insetTop,-inset),p(inset,insetTop,inset),p(-inset,insetTop,inset)] });
   return buildGeometry(THREE, surfaces);
 }
 
