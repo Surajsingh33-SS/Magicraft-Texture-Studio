@@ -213,13 +213,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .asset-library-controls .text-input, .asset-library-controls .select-input { height: 38px; }
 .asset-library-count { padding: 2px 19px 10px; color: #87909d; font: 10px var(--mono); }
 .asset-library-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 9px; overflow: auto; padding: 4px 18px 18px; }
-.asset-card { position: relative; min-width: 0; min-height: 132px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px; border: 1px solid #303742; border-radius: 8px; background: #1d222a; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.asset-card { position: relative; min-width: 0; min-height: 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px 9px; border: 1px solid #303742; border-radius: 8px; background: #1d222a; color: var(--text); text-align: center; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
 .asset-card:hover { border-color: #829d50; background: #242b2d; transform: translateY(-1px); }
-.asset-card-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 3px; border: 1px solid #414b3c; border-radius: 7px; background: #b6e36a12; color: var(--accent); font-size: 19px; }
+.asset-card-preview { width: 48px; height: 48px; flex: 0 0 48px; image-rendering: pixelated; border: 1px solid #414b3c; border-radius: 7px; background: #15191f; }
 .asset-card strong { max-width: 100%; overflow: hidden; color: #e5e8ed; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.asset-card-category { color: #9ba4b1; font-size: 9px; }
-.asset-card small { max-width: 100%; overflow: hidden; color: #707a88; font: 8px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.asset-card-custom { position: absolute; top: 9px; right: 9px; color: var(--accent); font: 8px var(--mono); }
+.asset-card-type { color: #9ba4b1; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; }
 .asset-library-empty { grid-column: 1 / -1; padding: 45px 12px; color: var(--muted); text-align: center; font-size: 12px; }
 .asset-library-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 18px; border-top: 1px solid var(--line); color: #77818f; font: 9px var(--mono); }
 .custom-asset-window { width: min(440px, 100%); padding: 0 0 17px; border: 1px solid #3a414d; border-radius: 12px; background: #171a20; box-shadow: 0 24px 90px #000b; }
