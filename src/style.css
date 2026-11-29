@@ -258,3 +258,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .face-item.multi-selected { outline:1px solid #b6e36a99; background:#b6e36a16; }
 .face-item.multi-selected .face-arrow { color:var(--accent); }
 #link-row { display:none !important; }
+
+.door-part-switch { margin-top:14px; padding:12px; border:1px solid #b6e36a33; border-radius:9px; background:#b6e36a0b; }
+.door-part-switch[hidden] { display:none; }
+.door-part-buttons { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+.door-part-buttons .button { min-width:0; padding-inline:8px; }
+.door-part-switch .small-copy { margin:8px 0 0; line-height:1.45; }
