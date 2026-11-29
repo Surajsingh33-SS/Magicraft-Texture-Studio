@@ -38,7 +38,7 @@ app.innerHTML = `
       <div class="asset-library-count" id="asset-library-count"></div>
       <div class="asset-library-grid" id="asset-library-grid"></div>
       <footer class="asset-library-footer">
-        <span>Metadata catalogue · Original textures are created in the editor</span>
+        <span>Original pixel previews · Editable textures are created in the editor</span>
         <button class="button button-outline" id="library-load-more" type="button">Load more</button>
       </footer>
     </section>
@@ -225,13 +225,66 @@ function titleCaseAssetName(name) {
 function escapeAssetText(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]))
 }
-function assetGlyph(asset) {
-  if (asset.kind === 'plant') return '✿'
-  if (asset.kind === 'item') return '◇'
-  if ((asset.category || '').includes('Wood')) return '▥'
-  if ((asset.category || '').includes('Ore')) return '◆'
-  if ((asset.category || '').includes('Food')) return '●'
-  return '▦'
+function assetPreviewPalette(asset) {
+  const name = asset.name || ''
+  if (asset.kind === 'plant' || /Plants/.test(asset.category || '')) return ['#315b36', '#4f8a45', '#78ad55', '#b0ca69']
+  if (/Wood|log|planks|bamboo/.test((asset.category || '') + name)) return ['#553a2b', '#805738', '#b17b49', '#d3a66b']
+  if (/Ore|Materials|metal|iron|gold|copper|diamond|emerald|amethyst/.test((asset.category || '') + name)) return ['#3d5360', '#66818a', '#9db6b2', '#d4c8a0']
+  if (/Food|Crops|apple|bread|carrot|potato|berry/.test((asset.category || '') + name)) return ['#74442e', '#b86a37', '#e1a34b', '#f0d17a']
+  if (/Terrain|dirt|sand|mud|clay|snow|ice/.test((asset.category || '') + name)) return ['#655747', '#95816a', '#c2ad87', '#e0d2b2']
+  if (/stone|deepslate|ore|brick|concrete/.test(name)) return ['#4e5358', '#747b80', '#a1a5a4', '#d0cfca']
+  return ['#4d5262', '#737d8e', '#a3adbb', '#d9dce0']
+}
+function drawAssetPreview(canvas, asset) {
+  const ctx = canvas.getContext('2d')
+  const size = 16
+  const palette = assetPreviewPalette(asset)
+  const seedText = asset.name || asset.id || 'asset'
+  let seed = 0
+  for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) >>> 0
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+  const pixels = document.createElement('canvas')
+  pixels.width = size
+  pixels.height = size
+  const pctx = pixels.getContext('2d')
+  pctx.clearRect(0, 0, size, size)
+  if (asset.kind === 'plant') {
+    pctx.fillStyle = palette[1]
+    pctx.fillRect(7, 8, 2, 7)
+    pctx.fillRect(5, 11, 3, 2)
+    pctx.fillRect(8, 9, 4, 2)
+    pctx.fillStyle = palette[2]
+    pctx.fillRect(3, 5, 4, 3)
+    pctx.fillRect(9, 3, 4, 4)
+    pctx.fillRect(8, 7, 4, 3)
+    pctx.fillStyle = palette[3]
+    pctx.fillRect(4, 5, 2, 2)
+    pctx.fillRect(10, 3, 2, 2)
+  } else if (asset.kind === 'item') {
+    pctx.fillStyle = '#242932'
+    pctx.fillRect(2, 2, 12, 12)
+    pctx.clearRect(3, 3, 10, 10)
+    pctx.fillStyle = palette[1]
+    pctx.fillRect(6, 3, 4, 10)
+    pctx.fillRect(3, 6, 10, 4)
+    pctx.fillStyle = palette[2]
+    pctx.fillRect(6, 4, 2, 8)
+    pctx.fillRect(4, 6, 8, 2)
+    pctx.fillStyle = palette[3]
+    pctx.fillRect(6, 5, 2, 2)
+  } else {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const edge = x === 0 || y === 0 || x === size - 1 || y === size - 1
+      const choice = random()
+      pctx.fillStyle = edge ? palette[0] : palette[choice > 0.92 ? 3 : choice > 0.65 ? 2 : choice > 0.28 ? 1 : 0]
+      pctx.fillRect(x, y, 1, 1)
+    }
+    pctx.fillStyle = 'rgba(255,255,255,.12)'
+    pctx.fillRect(2, 2, 3, 1)
+  }
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(pixels, 0, 0, canvas.width, canvas.height)
 }
 function renderAssetLibrary() {
   const search = document.querySelector('#asset-search').value.trim().toLowerCase()
@@ -253,14 +306,18 @@ function renderAssetLibrary() {
   document.querySelector('#asset-library-count').textContent = 'Showing ' + visible.length.toLocaleString() + ' of ' + filteredAssets.length.toLocaleString() + ' matching assets · ' + ASSET_CATALOG.length.toLocaleString() + ' built-in · ' + customAssets.length.toLocaleString() + ' custom'
   document.querySelector('#asset-library-grid').innerHTML = visible.map(asset => {
     const label = titleCaseAssetName(asset.name)
+    const typeLabel = asset.kind === 'plant' ? 'Plant' : asset.kind === 'item' ? 'Item' : 'Block'
     return '<button type="button" class="asset-card" data-asset-id="' + escapeAssetText(asset.id) + '">' +
-      '<span class="asset-card-icon">' + assetGlyph(asset) + '</span>' +
+      '<canvas class="asset-card-preview" width="48" height="48" aria-label="' + escapeAssetText(label) + ' preview"></canvas>' +
       '<strong>' + escapeAssetText(label) + '</strong>' +
-      '<span class="asset-card-category">' + escapeAssetText(asset.category || 'Uncategorized') + '</span>' +
-      '<small>' + escapeAssetText(asset.id) + '</small>' +
-      (asset.custom ? '<span class="asset-card-custom">CUSTOM</span>' : '') +
+      '<span class="asset-card-type">' + typeLabel + '</span>' +
       '</button>'
   }).join('') || '<div class="asset-library-empty">No assets match this search.</div>'
+  document.querySelectorAll('#asset-library-grid .asset-card').forEach((card, index) => {
+    const asset = visible[index]
+    const preview = card.querySelector('.asset-card-preview')
+    if (asset && preview) drawAssetPreview(preview, asset)
+  })
   document.querySelector('#library-load-more').hidden = visible.length >= filteredAssets.length
 }
 function openAssetLibrary() {
@@ -401,6 +458,16 @@ function setupTemplate(type) {
     if (id === 'grass') {
       ctx.fillStyle = '#83b85b'
       for (let i = 0; i < resolution; i += 4) ctx.fillRect((i * 5) % resolution, (i * 3) % resolution, 2, 2)
+      ctx.fillStyle = '#a0cb68'
+      for (let i = 1; i < resolution; i += 5) ctx.fillRect((i * 7) % resolution, (i * 3) % resolution, 1, 2)
+      ctx.fillStyle = '#5d963f'
+      for (let i = 2; i < resolution; i += 6) ctx.fillRect((i * 3) % resolution, (i * 5) % resolution, 2, 1)
+    }
+    if (id === 'dirt') {
+      ctx.fillStyle = '#b0875a'
+      for (let i = 0; i < resolution; i += 3) ctx.fillRect((i * 5) % resolution, (i * 7) % resolution, 2, 2)
+      ctx.fillStyle = '#765237'
+      for (let i = 1; i < resolution; i += 5) ctx.fillRect((i * 3) % resolution, (i * 7) % resolution, 2, 1)
     }
     groupCanvases[id] = canvas
   })
