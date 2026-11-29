@@ -379,6 +379,7 @@ function setPreviewMode(mode) {
   cube.geometry = mode === 'sprite'
     ? new THREE.PlaneGeometry(2, 2)
     : createModelGeometry(THREE, resolveModelLayout(currentAsset).id, currentAsset)
+  if (mode !== 'sprite' && isDoorAsset()) camera.position.set(4.2, 3.2, 5.2)
   materials.forEach(material => { material.side = mode === 'sprite' ? THREE.DoubleSide : THREE.FrontSide })
   cube.material = mode === 'sprite' ? materials[0] : materials
 }
