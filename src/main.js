@@ -74,6 +74,7 @@ app.innerHTML = `
       <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
       <label class="field-label" id="game-block-id-label" for="game-block-id">Magicraft block identity</label>
       <select class="select-input" id="game-block-id">
+        <option value="">Choose a Magicraft block…</option>
         <option value="grass">Grass</option><option value="dirt">Dirt</option><option value="stone">Stone</option>
         <option value="oak_log">Oak Log</option><option value="leaf">Leaves</option><option value="oak_planks">Oak Planks</option>
         <option value="spruce_log">Spruce Log</option><option value="spruce_planks">Spruce Planks</option>
@@ -398,6 +399,22 @@ function flushProjectAutosaveBeforeSwitch() {
   saveProjectAutosaveNow()
 }
 
+function updateSyncAvailability(asset, selectMatchingAsset = false) {
+  const idSelect = document.querySelector('#game-block-id')
+  const syncButton = document.querySelector('#sync-game')
+  const hasMapping = Boolean(asset && [...idSelect.options].some(option => option.value === asset.name))
+  if (selectMatchingAsset) idSelect.value = hasMapping ? asset.name : ''
+  const canSync = (!asset || asset.kind === 'block') && Boolean(idSelect.value)
+  syncButton.disabled = !canSync
+  syncButton.title = canSync ? '' : asset && asset.kind !== 'block'
+    ? 'Only block textures can be synced to Magicraft.'
+    : 'Choose a supported Magicraft block identity before syncing.'
+}
+
+document.querySelector('#game-block-id').addEventListener('change', () => {
+  updateSyncAvailability(currentAsset)
+})
+
 function openAssetInEditor(asset) {
   flushProjectAutosaveBeforeSwitch()
   const savedProject = loadAssetAutosave(asset)
@@ -420,13 +437,7 @@ function openAssetInEditor(asset) {
     currentAsset = { ...asset, modelLayoutId: resolveModelLayout(asset).id }
     setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
     document.querySelector('#preview-title').textContent = asset.kind === 'block' ? '3D block' : '2D sprite'
-    const idSelect = document.querySelector('#game-block-id')
-    const hasGameMapping = [...idSelect.options].some(option => option.value === asset.name)
-    if (hasGameMapping) idSelect.value = asset.name
-    const syncButton = document.querySelector('#sync-game')
-    const canSync = asset.kind === 'block' && hasGameMapping
-    syncButton.disabled = !canSync
-    syncButton.title = canSync ? '' : 'Magicraft does not support this asset ID yet.'
+    updateSyncAvailability(asset, true)
   }
   document.querySelector('#save-status').textContent = savedProject ? 'Restored this asset’s edits' : (asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue')
   closeAssetLibrary()
@@ -1042,8 +1053,7 @@ function applyProjectData(data) {
   renderAll()
   setPreviewMode(previewMode)
   document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : '3D block'
-  const canSyncLoadedAsset = !currentAsset || (currentAsset.kind === 'block' && [...document.querySelector('#game-block-id').options].some(option => option.value === currentAsset.name))
-  document.querySelector('#sync-game').disabled = !canSyncLoadedAsset
+  updateSyncAvailability(currentAsset, true)
   document.querySelector('#save-status').textContent = 'Project restored'
 }
 
@@ -1149,8 +1159,7 @@ document.querySelector('#project-input').addEventListener('change', async event 
     renderAll()
     setPreviewMode(previewMode)
     document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : '3D block'
-    const canSyncLoadedAsset = !currentAsset || (currentAsset.kind === 'block' && [...document.querySelector('#game-block-id').options].some(option => option.value === currentAsset.name))
-    document.querySelector('#sync-game').disabled = !canSyncLoadedAsset
+    updateSyncAvailability(currentAsset, true)
     document.querySelector('#save-status').textContent = 'Project opened'
     scheduleProjectAutosave()
   } catch (error) {
