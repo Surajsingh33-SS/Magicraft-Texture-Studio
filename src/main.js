@@ -372,31 +372,63 @@ function defaultTemplateForAsset(asset) {
   return 'blank'
 }
 
-function openAssetInEditor(asset) {
-  currentAsset = { ...asset }
-  const name = titleCaseAssetName(asset.name)
-  document.querySelector('#block-name').value = name
-  document.querySelector('#project-title').textContent = name
-  const template = asset.kind === 'block' ? defaultTemplateForAsset(asset) : 'blank'
-  document.querySelector('#block-type').value = template
-  if (asset.kind === 'block') {
-    setupTemplate(template)
-    app.classList.remove('sprite-mode')
-  } else {
-    setupSpriteTemplate()
-    app.classList.add('sprite-mode')
+function assetAutosaveKey(assetId) {
+  return PROJECT_AUTOSAVE_KEY + '.asset.' + encodeURIComponent(assetId || '__untitled__')
+}
+
+function loadAssetAutosave(asset) {
+  try {
+    const raw = localStorage.getItem(assetAutosaveKey(asset.id))
+    if (!raw) return null
+    const data = validateProjectData(JSON.parse(raw))
+    return data.asset && data.asset.id === asset.id ? data : null
+  } catch (error) {
+    console.warn('Could not restore this asset autosave:', asset.id, error)
+    return null
   }
-  currentAsset = { ...asset, modelLayoutId: resolveModelLayout(asset).id }
-  setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
-  document.querySelector('#preview-title').textContent = asset.kind === 'block' ? '3D block' : '2D sprite'
-  const idSelect = document.querySelector('#game-block-id')
-  const hasGameMapping = [...idSelect.options].some(option => option.value === asset.name)
-  if (hasGameMapping) idSelect.value = asset.name
-  const syncButton = document.querySelector('#sync-game')
-  const canSync = asset.kind === 'block' && hasGameMapping
-  syncButton.disabled = !canSync
-  syncButton.title = canSync ? '' : 'Magicraft does not support this asset ID yet.'
-  document.querySelector('#save-status').textContent = asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue'
+}
+
+function flushProjectAutosaveBeforeSwitch() {
+  if (autosaveTimer) {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = null
+  }
+  if (!Object.keys(groupCanvases).length || faceKeys.some(face => !groups[face] || !groupCanvases[groups[face]])) return
+  autosaveDirty = true
+  saveProjectAutosaveNow()
+}
+
+function openAssetInEditor(asset) {
+  flushProjectAutosaveBeforeSwitch()
+  const savedProject = loadAssetAutosave(asset)
+  if (savedProject) {
+    applyProjectData(savedProject)
+  } else {
+    currentAsset = { ...asset }
+    const name = titleCaseAssetName(asset.name)
+    document.querySelector('#block-name').value = name
+    document.querySelector('#project-title').textContent = name
+    const template = asset.kind === 'block' ? defaultTemplateForAsset(asset) : 'blank'
+    document.querySelector('#block-type').value = template
+    if (asset.kind === 'block') {
+      setupTemplate(template)
+      app.classList.remove('sprite-mode')
+    } else {
+      setupSpriteTemplate()
+      app.classList.add('sprite-mode')
+    }
+    currentAsset = { ...asset, modelLayoutId: resolveModelLayout(asset).id }
+    setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
+    document.querySelector('#preview-title').textContent = asset.kind === 'block' ? '3D block' : '2D sprite'
+    const idSelect = document.querySelector('#game-block-id')
+    const hasGameMapping = [...idSelect.options].some(option => option.value === asset.name)
+    if (hasGameMapping) idSelect.value = asset.name
+    const syncButton = document.querySelector('#sync-game')
+    const canSync = asset.kind === 'block' && hasGameMapping
+    syncButton.disabled = !canSync
+    syncButton.title = canSync ? '' : 'Magicraft does not support this asset ID yet.'
+  }
+  document.querySelector('#save-status').textContent = savedProject ? 'Restored this asset’s edits' : (asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue')
   closeAssetLibrary()
   scheduleProjectAutosave()
 }
@@ -1019,7 +1051,10 @@ function saveProjectAutosaveNow() {
   if (autosaveBlocked || !autosaveDirty) return false
   if (!Object.keys(groupCanvases).length || faceKeys.some(face => !groups[face] || !groupCanvases[groups[face]])) return false
   try {
-    localStorage.setItem(PROJECT_AUTOSAVE_KEY, JSON.stringify({ ...projectData(), autosavedAt: new Date().toISOString() }))
+    const snapshot = { ...projectData(), autosavedAt: new Date().toISOString() }
+    const serialized = JSON.stringify(snapshot)
+    localStorage.setItem(PROJECT_AUTOSAVE_KEY, serialized)
+    localStorage.setItem(assetAutosaveKey(snapshot.asset?.id), serialized)
     autosaveDirty = false
     document.querySelector('#save-status').textContent = 'Autosaved locally'
     return true
