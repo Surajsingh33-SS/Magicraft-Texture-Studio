@@ -95,7 +95,7 @@ app.innerHTML = `
       </select>
       <div class="section-divider"></div>
       <div class="section-title-row" id="six-faces-heading"><span class="eyebrow">SIX FACES</span><span class="tiny-count">06 / 06</span></div>
-      <p class="muted small-copy" id="six-faces-description">Choose a face to edit. Faces in the same group share one texture.</p>
+      <p class="muted small-copy" id="six-faces-description">Choose a face to edit. Link two or more faces to share a texture; up to three color groups are available.</p>
       <div class="face-list" id="face-list"></div>
       <div class="section-divider" id="faces-divider"></div>
       <div class="section-title-row" id="texture-group-heading"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">GROUP A</span></div>
@@ -105,7 +105,7 @@ app.innerHTML = `
         <select class="select-input" id="link-target" aria-label="Choose a face to link with"></select>
         <button class="button button-outline" id="link-face">Link</button>
       </div>
-      <div class="hint-box"><span class="hint-icon">✦</span><p><strong>Texture tip</strong><br />A shared texture stays synchronized until you separate a face into its own group.</p></div>
+      <div class="hint-box"><span class="hint-icon">✦</span><p><strong>Texture tip</strong><br />Link any two or more faces to create a color group. Add faces, separate them, or combine groups whenever you like.</p></div>
     </aside>
 
     <section class="editor-panel">
@@ -356,14 +356,26 @@ function setPreviewMode(mode) {
   materials.forEach(material => { material.side = mode === 'sprite' ? THREE.DoubleSide : THREE.FrontSide })
   cube.material = mode === 'sprite' ? materials[0] : materials
 }
+function defaultTemplateForAsset(asset) {
+  const name = String(asset.name || '').toLowerCase().replace(/^minecraft:/, '')
+  if (name === 'grass_block') return 'grass'
+  if (/(?:_log|_stem|_hyphae)$/.test(name)) return 'log'
+  if (name.endsWith('_planks')) return 'planks'
+  if (name === 'dirt' || name.endsWith('_dirt')) return 'dirt'
+  if (name === 'stone' || name.endsWith('_stone')) return 'stone'
+  if (name === 'andesite' || name.endsWith('_andesite')) return 'andesite'
+  return 'blank'
+}
+
 function openAssetInEditor(asset) {
   currentAsset = { ...asset }
   const name = titleCaseAssetName(asset.name)
   document.querySelector('#block-name').value = name
   document.querySelector('#project-title').textContent = name
-  document.querySelector('#block-type').value = 'blank'
+  const template = asset.kind === 'block' ? defaultTemplateForAsset(asset) : 'blank'
+  document.querySelector('#block-type').value = template
   if (asset.kind === 'block') {
-    setupTemplate('blank')
+    setupTemplate(template)
     app.classList.remove('sprite-mode')
   } else {
     setupSpriteTemplate()
@@ -430,11 +442,15 @@ function setupTemplate(type) {
   groupCanvases = {}
   const groupColors = type === 'log'
     ? { top: '#b98a52', sides: '#765236' }
-    : type === 'stone'
-      ? { stone: '#92938f' }
-      : type === 'blank'
-        ? { blank: '#00000000' }
-        : { grass: '#6fa84a', dirt: '#9a7047', side: '#8b794c' }
+    : type === 'stone' || type === 'andesite'
+      ? { all: '#92938f' }
+      : type === 'planks'
+        ? { all: '#b98a52' }
+        : type === 'dirt'
+          ? { all: '#9a7047' }
+          : type === 'blank'
+            ? Object.fromEntries(faceKeys.map(face => ['face-' + face, '#00000000']))
+            : { grass: '#6fa84a', dirt: '#9a7047', side: '#8b794c' }
 
   Object.entries(groupColors).forEach(([id, color]) => {
     const canvas = makeCanvas(resolution, color)
@@ -474,10 +490,10 @@ function setupTemplate(type) {
 
   if (type === 'log') {
     Object.assign(groups, { top: 'top', bottom: 'top', front: 'sides', back: 'sides', left: 'sides', right: 'sides' })
-  } else if (type === 'stone') {
-    faceKeys.forEach(face => groups[face] = 'stone')
+  } else if (['stone', 'andesite', 'planks', 'dirt'].includes(type)) {
+    faceKeys.forEach(face => groups[face] = 'all')
   } else if (type === 'blank') {
-    faceKeys.forEach(face => groups[face] = 'blank')
+    faceKeys.forEach(face => groups[face] = 'face-' + face)
   } else {
     Object.assign(groups, { top: 'grass', bottom: 'dirt', front: 'side', back: 'side', left: 'side', right: 'side' })
   }
@@ -495,6 +511,17 @@ function pushHistory() {
   if (history.length > 40) history.shift()
 }
 
+function sharedGroupColorMap() {
+  const sharedGroups = [...new Set(faceKeys.map(face => groups[face]))]
+    .filter(id => faceKeys.filter(face => groups[face] === id).length >= 2)
+  const palette = [
+    { name: 'RED', color: '#e45b5b' },
+    { name: 'BLUE', color: '#5798ed' },
+    { name: 'GREEN', color: '#48b77a' }
+  ]
+  return new Map(sharedGroups.slice(0, 3).map((id, index) => [id, palette[index]]))
+}
+
 function renderCanvas() {
   const canvas = document.querySelector('#texture-canvas')
   const ctx = canvas.getContext('2d')
@@ -507,7 +534,10 @@ function renderCanvas() {
   document.querySelector('#canvas-size').textContent = resolution + ' × ' + resolution + ' PIXELS'
   document.querySelector('#zoom-label').textContent = '1 px = 1 texel'
   document.querySelector('#active-face-name').textContent = currentAsset && currentAsset.kind !== 'block' ? 'Sprite texture' : activeFace.charAt(0).toUpperCase() + activeFace.slice(1) + ' face'
-  document.querySelector('#group-indicator').textContent = 'GROUP ' + activeGroup().toUpperCase()
+  const groupColors = sharedGroupColorMap()
+  const activeColor = groupColors.get(activeGroup())
+  document.querySelector('#group-indicator').textContent = activeColor ? activeColor.name + ' GROUP' : 'INDEPENDENT'
+  document.querySelector('#group-indicator').style.setProperty('--group-color', activeColor ? activeColor.color : '#87909d')
   const members = faceKeys.filter(face => groups[face] === activeGroup())
   document.querySelector('#group-description').textContent = members.length > 1
     ? members.map(face => face.charAt(0).toUpperCase() + face.slice(1)).join(', ') + ' share this texture.'
@@ -523,9 +553,11 @@ function renderFaceButtons() {
   list.innerHTML = faceKeys.map(face => {
     const selected = face === activeFace ? ' selected' : ''
     const count = faceKeys.filter(item => groups[item] === groups[face]).length
+    const color = sharedGroupColorMap().get(groups[face])
+    const glyphStyle = color ? ' style="background:' + color.color + '22;color:' + color.color + ';border:1px solid ' + color.color + '66"' : ''
     return '<button class="face-item' + selected + '" data-face="' + face + '">' +
-      '<span class="face-glyph">' + face.charAt(0).toUpperCase() + '</span>' +
-      '<span class="face-copy"><strong>' + face.charAt(0).toUpperCase() + face.slice(1) + '</strong><small>' + (count > 1 ? 'Shared · ' + count + ' faces' : 'Independent') + '</small></span>' +
+      '<span class="face-glyph"' + glyphStyle + '>' + face.charAt(0).toUpperCase() + '</span>' +
+      '<span class="face-copy"><strong>' + face.charAt(0).toUpperCase() + face.slice(1) + '</strong><small>' + (count > 1 ? color ? color.name + ' · ' + count + ' faces' : 'Shared · ' + count + ' faces' : 'Independent') + '</small></span>' +
       '<span class="face-arrow">›</span></button>'
   }).join('')
   list.querySelectorAll('[data-face]').forEach(button => button.addEventListener('click', () => {
@@ -669,7 +701,17 @@ document.querySelector('#split-face').addEventListener('click', () => {
 document.querySelector('#link-face').addEventListener('click', () => {
   const target = document.querySelector('#link-target').value
   if (!target) return
-  groups[activeFace] = groups[target]
+  const activeId = groups[activeFace]
+  const targetId = groups[target]
+  if (activeId === targetId) return
+  const activeSize = faceKeys.filter(face => groups[face] === activeId).length
+  const targetSize = faceKeys.filter(face => groups[face] === targetId).length
+  const sharedCount = new Set(faceKeys.filter(face => faceKeys.filter(other => groups[other] === groups[face]).length >= 2).map(face => groups[face])).size
+  if (activeSize === 1 && targetSize === 1 && sharedCount >= 3) {
+    alert('You can create up to three color groups. Separate a face or merge existing groups before creating another.')
+    return
+  }
+  groups[activeFace] = targetId
   renderAll()
 })
 document.querySelector('#resolution').addEventListener('change', event => {
