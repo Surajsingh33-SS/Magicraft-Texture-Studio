@@ -1020,9 +1020,32 @@ cropDialog.querySelector('#crop-apply').addEventListener('click', () => {
   pushHistory()
   const canvas = groupCanvases[activeGroup()]
   const ctx = canvas.getContext('2d')
+  // Resample explicitly from source pixel centres. This avoids browser
+  // interpolation, keeps alpha values intact, and prevents edge-colour bleed.
+  const sourceCanvas = document.createElement('canvas')
+  sourceCanvas.width = cropImage.naturalWidth || cropImage.width
+  sourceCanvas.height = cropImage.naturalHeight || cropImage.height
+  const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true })
+  sourceContext.clearRect(0, 0, sourceCanvas.width, sourceCanvas.height)
+  sourceContext.drawImage(cropImage, 0, 0)
+  const sourcePixels = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height)
+  const output = new ImageData(resolution, resolution)
+  for (let y = 0; y < resolution; y++) {
+    const sampleY = Math.max(0, Math.min(sourceCanvas.height - 1,
+      Math.floor(sourceY + (y + 0.5) * sourceSize / resolution)))
+    for (let x = 0; x < resolution; x++) {
+      const sampleX = Math.max(0, Math.min(sourceCanvas.width - 1,
+        Math.floor(sourceX + (x + 0.5) * sourceSize / resolution)))
+      const sourceIndex = (sampleY * sourceCanvas.width + sampleX) * 4
+      const targetIndex = (y * resolution + x) * 4
+      output.data[targetIndex] = sourcePixels.data[sourceIndex]
+      output.data[targetIndex + 1] = sourcePixels.data[sourceIndex + 1]
+      output.data[targetIndex + 2] = sourcePixels.data[sourceIndex + 2]
+      output.data[targetIndex + 3] = sourcePixels.data[sourceIndex + 3]
+    }
+  }
   ctx.clearRect(0, 0, resolution, resolution)
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(cropImage, sourceX, sourceY, sourceSize, sourceSize, 0, 0, resolution, resolution)
+  ctx.putImageData(output, 0, 0)
   closeCropDialog()
   renderAll()
   document.querySelector('#save-status').textContent = 'Unsaved changes'
