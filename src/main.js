@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { ASSET_CATALOG, ASSET_CATALOG_VERSION } from './asset-catalog.js'
 import { resolveModelLayout } from './model-layouts.js'
+import { createModelGeometry } from './model-preview.js'
 
 const app = document.querySelector('#app')
 
@@ -358,7 +359,9 @@ function setPreviewMode(mode) {
   previewMode = mode
   if (!cube) return
   cube.geometry.dispose()
-  cube.geometry = mode === 'sprite' ? new THREE.PlaneGeometry(2, 2) : new THREE.BoxGeometry(2, 2, 2)
+  cube.geometry = mode === 'sprite'
+    ? new THREE.PlaneGeometry(2, 2)
+    : createModelGeometry(THREE, resolveModelLayout(currentAsset).id)
   materials.forEach(material => { material.side = mode === 'sprite' ? THREE.DoubleSide : THREE.FrontSide })
   cube.material = mode === 'sprite' ? materials[0] : materials
 }
@@ -1241,7 +1244,7 @@ function init3D() {
       texture.colorSpace = THREE.SRGBColorSpace
       return new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0, transparent: true, alphaTest: 0.5 })
     })
-    cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), materials)
+    cube = new THREE.Mesh(createModelGeometry(THREE, resolveModelLayout(currentAsset).id), materials)
     scene.add(cube)
     if (previewMode === 'sprite') setPreviewMode('sprite')
     const resize = () => {
