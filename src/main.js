@@ -1239,7 +1239,7 @@ function init3D() {
       texture.magFilter = THREE.NearestFilter
       texture.minFilter = THREE.NearestFilter
       texture.colorSpace = THREE.SRGBColorSpace
-      return new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 })
+      return new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0, transparent: true, alphaTest: 0.5 })
     })
     cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), materials)
     scene.add(cube)
