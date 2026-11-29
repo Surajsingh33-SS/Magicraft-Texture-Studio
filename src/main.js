@@ -445,20 +445,24 @@ function openAssetInEditor(asset) {
     const name = titleCaseAssetName(asset.name)
     document.querySelector('#block-name').value = name
     document.querySelector('#project-title').textContent = name
+    const layoutId = resolveModelLayout(asset).id
+    const isModelAsset = asset.kind === 'block' || layoutId === 'boat'
     const template = asset.kind === 'block' ? defaultTemplateForAsset(asset) : 'blank'
     document.querySelector('#block-type').value = template
-    if (asset.kind === 'block') {
+    if (isModelAsset) {
       setupTemplate(template)
-      if (resolveModelLayout(asset).id === 'door') setupDoorParts()
+      if (layoutId === 'door') setupDoorParts()
       else { doorParts = null; renderDoorPartControls() }
       app.classList.remove('sprite-mode')
     } else {
+      doorParts = null
+      renderDoorPartControls()
       setupSpriteTemplate()
       app.classList.add('sprite-mode')
     }
-    currentAsset = { ...asset, modelLayoutId: resolveModelLayout(asset).id }
-    setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
-    document.querySelector('#preview-title').textContent = asset.kind === 'block' ? '3D block' : '2D sprite'
+    currentAsset = { ...asset, modelLayoutId: layoutId }
+    setPreviewMode(isModelAsset ? 'block' : 'sprite')
+    document.querySelector('#preview-title').textContent = isModelAsset ? (layoutId === 'boat' ? '3D boat' : '3D block') : '2D sprite'
     updateSyncAvailability(asset, true)
   }
   document.querySelector('#save-status').textContent = savedProject ? 'Restored this asset’s edits' : (asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue')
@@ -1271,7 +1275,7 @@ function applyProjectData(data) {
   app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
   renderAll()
   setPreviewMode(previewMode)
-  document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : '3D block'
+  document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : resolveModelLayout(currentAsset).id === 'boat' ? '3D boat' : '3D block'
   updateSyncAvailability(currentAsset, true)
   document.querySelector('#save-status').textContent = 'Project restored'
 }
@@ -1371,7 +1375,7 @@ document.querySelector('#project-input').addEventListener('change', async event 
     document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
     currentAsset = data.asset || null
     if (currentAsset) currentAsset.modelLayoutId = resolveModelLayout(currentAsset).id
-    const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
+    const isSpriteAsset = currentAsset && currentAsset.kind !== 'block' && resolveModelLayout(currentAsset).id !== 'boat'
     previewMode = isSpriteAsset ? 'sprite' : 'block'
     app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
     history = []
