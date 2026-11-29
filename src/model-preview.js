@@ -17,7 +17,7 @@ function projectUv(face, point, uvStyle = 'standard') {
     return [u, face === 'top' && orientable ? 1 - v : v];
   }
   const horizontal = face === 'left' || face === 'right' ? (point.z + 1) / 2 : (point.x + 1) / 2;
-  const height = (point.y + 1) / 2;
+  const height = uvStyle === 'door' ? (point.y + 2) / 4 : (point.y + 1) / 2;
   // Vanilla's orientable template maps the 3-pixel side strip from texture rows 0–3;
   // the standard template maps it from rows 16–13.
   return [horizontal, orientable ? height : 1 - height];
@@ -152,8 +152,10 @@ function bevelledDoorSurfaces() {
 }
 
 function doorGeometry(THREE) {
-  // Default closed door: a thin slab with a bevelled wooden frame and inset panel.
-  return buildGeometry(THREE, bevelledDoorSurfaces());
+  // Two block cells form one door. The editor stacks upper/lower 16x16
+  // textures into a 16x32 atlas for each face before previewing this mesh.
+  const surfaces = boxSurfaces(-1, -2, 0.625, 1, 2, 1)
+  return buildGeometry(THREE, surfaces, 'door')
 }
 
 function trapdoorGeometry(THREE, asset) {
@@ -245,6 +247,127 @@ function ladderGeometry(THREE) {
     addBox(-0.68, y, 0.78, 0.68, y + 0.1, 0.92);
   }
   return buildGeometry(THREE, surfaces);
+}
+
+function paneGeometry(THREE) {
+  const surfaces = []
+  const add = (a,b,c,d,e,f) => surfaces.push(...boxSurfaces(a,b,c,d,e,f))
+  add(-0.08,-1,-1,0.08,1,1)
+  return buildGeometry(THREE,surfaces)
+}
+function wallGeometry(THREE) {
+  const surfaces=[]
+  const add=(a,b,c,d,e,f)=>surfaces.push(...boxSurfaces(a,b,c,d,e,f))
+  add(-0.25,-1,-0.25,0.25,1,0.25)
+  for (const [x,z] of [[0,-0.75],[0,0.75],[-0.75,0],[0.75,0]]) {
+    if (Math.abs(x) > 0) add(Math.min(x,0),-0.45,-0.13,Math.max(x,0),0.15,0.13)
+    else add(-0.13,-0.45,Math.min(z,0),0.13,0.15,Math.max(z,0))
+  }
+  return buildGeometry(THREE,surfaces)
+}
+function railGeometry(THREE) {
+  const surfaces=[]
+  const add=(a,b,c,d,e,f)=>surfaces.push(...boxSurfaces(a,b,c,d,e,f))
+  add(-1,-0.9,-0.72,1,-0.78,-0.58)
+  add(-1,-0.9,0.58,1,-0.78,0.72)
+  add(-0.82,-0.78,-0.58,-0.68,-0.72,0.58)
+  add(-0.25,-0.78,-0.58,-0.11,-0.72,0.58)
+  add(0.32,-0.78,-0.58,0.46,-0.72,0.58)
+  add(0.82,-0.78,-0.58,0.96,-0.72,0.58)
+  return buildGeometry(THREE,surfaces)
+}
+function leverGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.5,-0.9,-0.5,0.5,-0.78,0.5))
+  surfaces.push(...boxSurfaces(-0.1,-0.78,-0.1,0.1,-0.62,0.1))
+  surfaces.push(...boxSurfaces(-0.07,-0.62,-0.07,0.07,0.65,0.07))
+  surfaces.push(...boxSurfaces(-0.13,0.52,-0.13,0.13,0.82,0.13))
+  return buildGeometry(THREE,surfaces)
+}
+function chainGeometry(THREE) {
+  const surfaces=[]
+  for(let y=-0.9;y<0.9;y+=0.24){
+    const horizontal=Math.round((y+1)/0.24)%2===0
+    const r=0.075
+    if(horizontal) surfaces.push(...boxSurfaces(-r,y,-r,r,y+0.2,r))
+    else surfaces.push(...boxSurfaces(-r,y,-r,r,y+0.2,r))
+  }
+  return buildGeometry(THREE,surfaces)
+}
+function lanternGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.55,-0.72,-0.55,0.55,0.48,0.55))
+  surfaces.push(...boxSurfaces(-0.7,0.48,-0.7,0.7,0.65,0.7))
+  surfaces.push(...boxSurfaces(-0.7,-0.82,-0.7,0.7,-0.68,0.7))
+  surfaces.push(...boxSurfaces(-0.12,0.65,-0.12,0.12,0.9,0.12))
+  return buildGeometry(THREE,surfaces)
+}
+function candleGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.22,-1,-0.22,0.22,0.65,0.22))
+  surfaces.push(...boxSurfaces(-0.035,0.65,-0.035,0.035,0.9,0.035))
+  return buildGeometry(THREE,surfaces)
+}
+function hangingSignGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.82,-0.45,-0.12,0.82,0.45,0.12))
+  surfaces.push(...boxSurfaces(-0.62,0.45,-0.07,-0.48,0.9,0.07))
+  surfaces.push(...boxSurfaces(0.48,0.45,-0.07,0.62,0.9,0.07))
+  return buildGeometry(THREE,surfaces)
+}
+function bedGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-1,-0.55,-1,1,-0.12,1))
+  surfaces.push(...boxSurfaces(-1,-0.12,0.25,1,0.45,1))
+  surfaces.push(...boxSurfaces(-1,-0.12,-1,1,0.12,0.25))
+  for(const x of [-0.82,0.82]) for(const z of [-0.82,0.82]) surfaces.push(...boxSurfaces(x,-1,z,x+0.18,-0.55,z+0.18))
+  return buildGeometry(THREE,surfaces)
+}
+function campfireGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.72,-0.8,-0.16,0.72,-0.58,0.16))
+  surfaces.push(...boxSurfaces(-0.16,-0.8,-0.72,0.16,-0.58,0.72))
+  surfaces.push(...boxSurfaces(-0.42,-0.55,-0.42,0.42,-0.3,0.42))
+  return buildGeometry(THREE,surfaces)
+}
+function bellGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.72,0.55,-0.3,0.72,0.78,0.3))
+  surfaces.push(...boxSurfaces(-0.5,-0.72,-0.5,0.5,0.55,0.5))
+  surfaces.push(...boxSurfaces(-0.62,-0.82,-0.62,0.62,-0.68,0.62))
+  surfaces.push(...boxSurfaces(-0.1,-0.92,-0.1,0.1,-0.72,0.1))
+  return buildGeometry(THREE,surfaces)
+}
+function chestGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-1,-1,-1,1,0.45,1))
+  surfaces.push(...boxSurfaces(-1,0.45,-1,1,0.9,1))
+  surfaces.push(...boxSurfaces(-0.12,-0.15,0.9,0.12,0.25,1))
+  return buildGeometry(THREE,surfaces)
+}
+function shelfGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-1,-0.82,-0.9,1,-0.68,0.9))
+  surfaces.push(...boxSurfaces(-1,0.0,-0.9,1,0.14,0.9))
+  surfaces.push(...boxSurfaces(-0.9,-0.68,-0.82,-0.76,0.0,0.82))
+  surfaces.push(...boxSurfaces(0.76,-0.68,-0.82,0.9,0.0,0.82))
+  return buildGeometry(THREE,surfaces)
+}
+function scaffoldingGeometry(THREE) {
+  const surfaces=[]
+  for(const x of [-0.82,0.68]) for(const z of [-0.82,0.68]) surfaces.push(...boxSurfaces(x,-1,z,x+0.14,1,z+0.14))
+  surfaces.push(...boxSurfaces(-0.82,0.65,-0.82,0.82,0.78,0.82))
+  for(const y of [-0.65,0.15]) {
+    surfaces.push(...boxSurfaces(-0.82,y,-0.05,0.82,y+0.08,0.05))
+    surfaces.push(...boxSurfaces(-0.05,y,-0.82,0.05,y+0.08,0.82))
+  }
+  return buildGeometry(THREE,surfaces)
+}
+function workstationGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-1,0.55,-1,1,1,1))
+  for(const x of [-0.82,0.68]) for(const z of [-0.82,0.68]) surfaces.push(...boxSurfaces(x,-1,z,x+0.14,0.55,z+0.14))
+  return buildGeometry(THREE,surfaces)
 }
 
 export function createModelGeometry(THREE, layoutId, asset = null) {
