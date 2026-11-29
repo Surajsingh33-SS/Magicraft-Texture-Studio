@@ -370,6 +370,30 @@ function workstationGeometry(THREE) {
   return buildGeometry(THREE,surfaces)
 }
 
+function bannerGeometry(THREE) {
+  const surfaces=[]
+  surfaces.push(...boxSurfaces(-0.78,-0.72,-0.045,0.78,0.82,0.045))
+  surfaces.push(...boxSurfaces(-0.84,0.82,-0.08,0.84,0.94,0.08))
+  surfaces.push(...boxSurfaces(-0.06,-1,-0.06,0.06,0.82,0.06))
+  return buildGeometry(THREE,surfaces)
+}
+function boatGeometry(THREE) {
+  const surfaces=[]
+  // Open-top hull assembled from a broad floor and four rising side planks.
+  surfaces.push(...boxSurfaces(-0.72,-0.55,-0.82,0.72,-0.38,0.82))
+  surfaces.push(...boxSurfaces(-0.9,-0.35,-0.82,-0.72,0.15,0.82))
+  surfaces.push(...boxSurfaces(0.72,-0.35,-0.82,0.9,0.15,0.82))
+  surfaces.push(...boxSurfaces(-0.72,-0.35,-0.98,0.72,0.15,-0.82))
+  surfaces.push(...boxSurfaces(-0.72,-0.35,0.82,0.72,0.15,0.98))
+  surfaces.push(...boxSurfaces(-0.48,-0.12,-0.08,0.48,0.0,0.08))
+  // Oars are represented as long narrow paddles to make the boat silhouette legible.
+  surfaces.push(...boxSurfaces(-1,-0.05,-0.18,-0.86,0.02,0.78))
+  surfaces.push(...boxSurfaces(0.86,-0.05,-0.18,1,0.02,0.78))
+  surfaces.push(...boxSurfaces(-1.04,-0.12,0.68,-0.82,0.08,0.98))
+  surfaces.push(...boxSurfaces(0.82,-0.12,0.68,1.04,0.08,0.98))
+  return buildGeometry(THREE,surfaces)
+}
+
 export function createModelGeometry(THREE, layoutId, asset = null) {
   if (layoutId === 'slab') return slabGeometry(THREE);
   if (layoutId === 'stairs') return stairsGeometry(THREE);
