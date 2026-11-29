@@ -84,8 +84,10 @@ function stairsGeometry(THREE) {
     { face: 'front', normal: [0, 0, 1], points: [p(-1, -1, 1), p(1, -1, 1), p(1, 0, 1), p(-1, 0, 1)] },
     { face: 'back', normal: [0, 0, -1], points: [p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1)] },
     { face: 'front', normal: [0, 0, 1], points: [p(-1, 0, 0), p(1, 0, 0), p(1, 1, 0), p(-1, 1, 0)] },
-    { face: 'right', normal: [1, 0, 0], points: [p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 0), p(1, 0, 0), p(1, 0, 1)] },
-    { face: 'left', normal: [-1, 0, 0], points: [p(-1, -1, -1), p(-1, -1, 1), p(-1, 0, 1), p(-1, 0, 0), p(-1, 1, 0), p(-1, 1, -1)] }
+    { face: 'right', normal: [1, 0, 0], points: [p(1, -1, 1), p(1, -1, -1), p(1, 0, -1), p(1, 0, 1)] },
+    { face: 'right', normal: [1, 0, 0], points: [p(1, 0, 0), p(1, 0, -1), p(1, 1, -1), p(1, 1, 0)] },
+    { face: 'left', normal: [-1, 0, 0], points: [p(-1, -1, -1), p(-1, -1, 1), p(-1, 0, 1), p(-1, 0, -1)] },
+    { face: 'left', normal: [-1, 0, 0], points: [p(-1, 0, -1), p(-1, 0, 0), p(-1, 1, 0), p(-1, 1, -1)] }
   ]);
 }
 
