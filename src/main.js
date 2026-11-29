@@ -1,7 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { ASSET_CATALOG, ASSET_CATALOG_VERSION, MAGICRAFT_BLOCK_IDS } from './asset-catalog.js'
+import { ASSET_CATALOG, ASSET_CATALOG_VERSION } from './asset-catalog.js'
 import { resolveModelLayout } from './model-layouts.js'
 import { createModelGeometry } from './model-preview.js'
 
@@ -18,7 +18,6 @@ app.innerHTML = `
       <button class="button button-quiet" id="open-library">Asset library</button>
       <button class="button button-quiet" id="open-project">Open</button>
       <button class="button button-quiet" id="save-project">Save project</button>
-      <button class="button button-primary" id="sync-game">Sync to Magicraft</button>
       <button class="button button-primary" id="export-all">Export textures <span aria-hidden="true">↗</span></button>
     </div>
   </header>
@@ -73,12 +72,6 @@ app.innerHTML = `
       <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Asset setup</h2></div><span class="panel-icon">▦</span></div>
       <label class="field-label" for="block-name">Asset name</label>
       <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
-      <label class="field-label" id="game-block-id-label" for="game-block-id-search">Magicraft block identity</label>
-      <input class="text-input" id="game-block-id-search" type="search" placeholder="Search supported Magicraft blocks…" autocomplete="off" />
-      <select class="select-input" id="game-block-id" size="5" aria-label="Choose a supported Magicraft block">
-        <option value="">Choose a Magicraft block…</option>
-      </select>
-      <p class="muted small-copy" id="game-block-id-count"></p>
       <label class="field-label" for="block-type">Starting template</label>
       <select class="select-input" id="block-type">
         <option value="grass">Grass block</option>
@@ -410,49 +403,6 @@ function flushProjectAutosaveBeforeSwitch() {
   saveProjectAutosaveNow()
 }
 
-const gameBlockIdSelect = document.querySelector('#game-block-id')
-const gameBlockIdSearch = document.querySelector('#game-block-id-search')
-const gameBlockIdCount = document.querySelector('#game-block-id-count')
-const gameBlockLabels = Object.fromEntries(MAGICRAFT_BLOCK_IDS.map(id => [
-  id, titleCaseAssetName(id)
-]))
-function renderGameBlockIdentityOptions() {
-  const query = gameBlockIdSearch.value.trim().toLowerCase()
-  const selected = gameBlockIdSelect.value
-  const matches = MAGICRAFT_BLOCK_IDS.filter(id =>
-    id.includes(query) || gameBlockLabels[id].toLowerCase().includes(query)
-  )
-  gameBlockIdSelect.innerHTML = '<option value="">Choose a Magicraft block…</option>' +
-    matches.map(id => '<option value="' + escapeAssetText(id) + '">' +
-      escapeAssetText(gameBlockLabels[id]) + ' · ' + escapeAssetText(id) + '</option>').join('')
-  if (matches.includes(selected)) gameBlockIdSelect.value = selected
-  gameBlockIdCount.textContent = query
-    ? matches.length + ' of ' + MAGICRAFT_BLOCK_IDS.length + ' supported block identities'
-    : MAGICRAFT_BLOCK_IDS.length + ' supported block identities'
-}
-renderGameBlockIdentityOptions()
-gameBlockIdSearch.addEventListener('input', renderGameBlockIdentityOptions)
-
-function updateSyncAvailability(asset, selectMatchingAsset = false) {
-  const syncButton = document.querySelector('#sync-game')
-  const hasMapping = Boolean(asset && MAGICRAFT_BLOCK_IDS.includes(asset.name))
-  if (selectMatchingAsset) {
-    gameBlockIdSelect.value = hasMapping ? asset.name : ''
-    gameBlockIdSearch.value = ''
-    renderGameBlockIdentityOptions()
-    gameBlockIdSelect.value = hasMapping ? asset.name : ''
-  }
-  const canSync = (!asset || asset.kind === 'block') && Boolean(gameBlockIdSelect.value)
-  syncButton.disabled = !canSync
-  syncButton.title = canSync ? '' : asset && asset.kind !== 'block'
-    ? 'Only block textures can be synced to Magicraft.'
-    : 'Choose a supported Magicraft block identity before syncing.'
-}
-
-gameBlockIdSelect.addEventListener('change', () => {
-  updateSyncAvailability(currentAsset)
-})
-
 function openAssetInEditor(asset) {
   flushProjectAutosaveBeforeSwitch()
   const savedProject = loadAssetAutosave(asset)
@@ -484,7 +434,6 @@ function openAssetInEditor(asset) {
     setPreviewMode(isModelAsset ? 'block' : 'sprite')
     if (layoutId === 'door') updatePreviewTextures()
     document.querySelector('#preview-title').textContent = isModelAsset ? (layoutId === 'boat' ? '3D boat' : '3D block') : '2D sprite'
-    updateSyncAvailability(asset, true)
   }
   document.querySelector('#save-status').textContent = savedProject ? 'Restored this asset’s edits' : (asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue')
   closeAssetLibrary()
@@ -958,8 +907,6 @@ document.querySelector('#block-name').addEventListener('input', event => {
 })
 document.querySelector('#block-type').addEventListener('change', event => {
   setupTemplate(event.target.value)
-  document.querySelector('#sync-game').disabled = false
-  document.querySelector('#sync-game').title = ''
   setPreviewMode('block')
   document.querySelector('#block-name').value = event.target.options[event.target.selectedIndex].text
   document.querySelector('#project-title').textContent = document.querySelector('#block-name').value
@@ -1313,7 +1260,6 @@ function applyProjectData(data) {
   renderAll()
   setPreviewMode(previewMode)
   document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : resolveModelLayout(currentAsset).id === 'boat' ? '3D boat' : '3D block'
-  updateSyncAvailability(currentAsset, true)
   document.querySelector('#save-status').textContent = 'Project restored'
 }
 
@@ -1425,45 +1371,6 @@ document.querySelector('#export-all').addEventListener('click', () => {
   }
   faceKeys.forEach((face, index) => setTimeout(() => exportFace(face), index * 180))
 })
-
-async function syncToMagicraft() {
-  const button = document.querySelector('#sync-game')
-  if (button.disabled || (currentAsset && currentAsset.kind !== 'block')) return
-  const status = document.querySelector('#save-status')
-  const blockId = document.querySelector('#game-block-id').value
-  const blockName = document.querySelector('#block-name').value || blockId
-  captureActiveDoorPart()
-  const faces = Object.fromEntries(faceKeys.map(face => [
-    face,
-    groupCanvases[groups[face]].toDataURL('image/png')
-  ]))
-  const doorTextureParts = isDoorAsset() && doorParts
-    ? Object.fromEntries(['upper', 'lower'].map(part => [part, Object.fromEntries(faceKeys.map(face => [
-        face,
-        doorParts[part].groupCanvases[doorParts[part].groups[face]].toDataURL('image/png')
-      ]))]))
-    : undefined
-  button.disabled = true
-  button.textContent = 'Syncing…'
-  try {
-    const response = await fetch('http://127.0.0.1:5174/api/texture-library/block', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ blockId, blockName, resolution, faces, doorParts: doorTextureParts })
-    })
-    const result = await response.json()
-    if (!response.ok || !result.ok) throw new Error(result.error || 'The game bridge rejected this texture.')
-    status.textContent = 'Synced to Magicraft'
-  } catch (error) {
-    status.textContent = 'Sync failed'
-    alert('Could not sync to Magicraft. Start the game texture bridge first with: npm run texture-bridge\n\n' + error.message)
-  } finally {
-    button.disabled = false
-    button.innerHTML = 'Sync to Magicraft'
-  }
-}
-document.querySelector('#sync-game').addEventListener('click', syncToMagicraft)
-
 
 function init3D() {
   const host = document.querySelector('#preview3d')
