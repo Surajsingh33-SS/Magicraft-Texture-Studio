@@ -173,7 +173,7 @@ app.innerHTML = `
       </section>
     </aside>
   </main>
-  <footer class="statusbar"><span><i class="status-dot"></i> All changes stay in this browser until you save the project</span><span>MAGICRAFT TEXTURE STUDIO <b>·</b> EDITOR PREVIEW</span></footer>
+  <footer class="statusbar"><span><i class="status-dot"></i> Changes autosave in this browser · Export a project file for backup or transfer</span><span>MAGICRAFT TEXTURE STUDIO <b>·</b> EDITOR PREVIEW</span></footer>
   <input type="file" id="project-input" accept="application/json,.json" hidden />
 `
 
@@ -193,6 +193,8 @@ let renderer, scene, camera, controls, cube, materials = []
 let currentAsset = null
 let previewMode = 'block'
 const CUSTOM_ASSET_STORAGE_KEY = 'magicraft.texture-studio.custom-assets.v1'
+const PROJECT_AUTOSAVE_KEY = 'magicraft.texture-studio.active-project.v1'
+let autosaveTimer = null
 let customAssets = loadCustomAssets()
 let filteredAssets = []
 let assetVisibleCount = 120
@@ -394,6 +396,7 @@ function openAssetInEditor(asset) {
   syncButton.title = canSync ? '' : 'Magicraft does not support this asset ID yet.'
   document.querySelector('#save-status').textContent = asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue'
   closeAssetLibrary()
+  scheduleProjectAutosave()
 }
 document.querySelector('#open-library').addEventListener('click', openAssetLibrary)
 document.querySelector('#close-library').addEventListener('click', closeAssetLibrary)
@@ -618,6 +621,7 @@ function paintAt(event) {
   }
   renderCanvas()
   updatePreviewTextures()
+  scheduleProjectAutosave()
 }
 
 function floodFill(ctx, startX, startY, hex) {
@@ -683,11 +687,13 @@ document.querySelector('#undo').addEventListener('click', () => {
   if (!previous) return
   groupCanvases[previous.id].getContext('2d').putImageData(previous.image, 0, 0)
   renderAll()
+  scheduleProjectAutosave()
 })
 document.querySelector('#clear-texture').addEventListener('click', () => {
   pushHistory()
   groupCanvases[activeGroup()].getContext('2d').clearRect(0, 0, resolution, resolution)
   renderAll()
+  scheduleProjectAutosave()
 })
 document.querySelector('#split-face').addEventListener('click', () => {
   const oldId = activeGroup()
@@ -698,6 +704,7 @@ document.querySelector('#split-face').addEventListener('click', () => {
   groupCanvases[newId] = clone
   groups[activeFace] = newId
   renderAll()
+  scheduleProjectAutosave()
 })
 document.querySelector('#link-face').addEventListener('click', () => {
   const target = document.querySelector('#link-target').value
@@ -714,6 +721,7 @@ document.querySelector('#link-face').addEventListener('click', () => {
   }
   groups[activeFace] = targetId
   renderAll()
+  scheduleProjectAutosave()
 })
 document.querySelector('#resolution').addEventListener('change', event => {
   const next = Number(event.target.value)
@@ -728,11 +736,13 @@ document.querySelector('#resolution').addEventListener('change', event => {
   resolution = next
   history = []
   renderAll()
+  scheduleProjectAutosave()
 })
 
 document.querySelector('#block-name').addEventListener('input', event => {
   document.querySelector('#project-title').textContent = event.target.value || 'Untitled Block'
   document.querySelector('#save-status').textContent = 'Unsaved changes'
+  scheduleProjectAutosave()
 })
 document.querySelector('#block-type').addEventListener('change', event => {
   setupTemplate(event.target.value)
@@ -741,6 +751,7 @@ document.querySelector('#block-type').addEventListener('change', event => {
   setPreviewMode('block')
   document.querySelector('#block-name').value = event.target.options[event.target.selectedIndex].text
   document.querySelector('#project-title').textContent = document.querySelector('#block-name').value
+  scheduleProjectAutosave()
 })
 
 document.querySelector('#import-image').addEventListener('click', () => document.querySelector('#image-input').click())
@@ -916,6 +927,7 @@ cropDialog.querySelector('#crop-apply').addEventListener('click', () => {
   closeCropDialog()
   renderAll()
   document.querySelector('#save-status').textContent = 'Unsaved changes'
+  scheduleProjectAutosave()
 })
 
 document.querySelector('#image-input').addEventListener('change', event => {
@@ -939,8 +951,113 @@ function projectData() {
     const data = groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution).data
     textures[id] = Array.from(data)
   })
-  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, groups, textures, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, modelLayoutId: resolveModelLayout(currentAsset).id, custom: Boolean(currentAsset.custom) } : null }
+  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, activeFace, groups, textures, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, modelLayoutId: resolveModelLayout(currentAsset).id, custom: Boolean(currentAsset.custom) } : null }
 }
+
+function validateProjectData(data) {
+  if (!data || data.app !== 'Magicraft Texture Studio' || !sizeOptions.includes(data.resolution)) {
+    throw new Error('Not a supported Texture Studio project')
+  }
+  if (!data.groups || typeof data.groups !== 'object' || Array.isArray(data.groups) ||
+      !data.textures || typeof data.textures !== 'object' || Array.isArray(data.textures)) {
+    throw new Error('Project texture data is missing')
+  }
+  const ids = new Set()
+  for (const face of faceKeys) {
+    const id = data.groups[face]
+    if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(data.textures, id)) {
+      throw new Error('Project is missing the ' + face + ' face')
+    }
+    ids.add(id)
+  }
+  const expectedLength = data.resolution * data.resolution * 4
+  for (const id of ids) {
+    const pixels = data.textures[id]
+    if (!Array.isArray(pixels) || pixels.length !== expectedLength ||
+        pixels.some(value => !Number.isInteger(value) || value < 0 || value > 255)) {
+      throw new Error('Texture data is incomplete or invalid')
+    }
+  }
+  return data
+}
+
+function applyProjectData(data) {
+  validateProjectData(data)
+  const nextCanvases = {}
+  for (const id of new Set(Object.values(data.groups))) {
+    const canvas = makeCanvas(data.resolution)
+    const image = new ImageData(new Uint8ClampedArray(data.textures[id]), data.resolution, data.resolution)
+    canvas.getContext('2d').putImageData(image, 0, 0)
+    nextCanvases[id] = canvas
+  }
+
+  resolution = data.resolution
+  activeFace = faceKeys.includes(data.activeFace) ? data.activeFace : 'top'
+  groups = { ...data.groups }
+  groupCanvases = nextCanvases
+  history = []
+  document.querySelector('#resolution').value = String(resolution)
+  document.querySelector('#block-name').value = data.name || 'Untitled Asset'
+  document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
+  currentAsset = data.asset && typeof data.asset === 'object' ? { ...data.asset } : null
+  if (currentAsset) currentAsset.modelLayoutId = resolveModelLayout(currentAsset).id
+  const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
+  previewMode = isSpriteAsset ? 'sprite' : 'block'
+  app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
+  renderAll()
+  setPreviewMode(previewMode)
+  document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : '3D block'
+  const canSyncLoadedAsset = !currentAsset || (currentAsset.kind === 'block' && [...document.querySelector('#game-block-id').options].some(option => option.value === currentAsset.name))
+  document.querySelector('#sync-game').disabled = !canSyncLoadedAsset
+  document.querySelector('#save-status').textContent = 'Project restored'
+}
+
+function saveProjectAutosaveNow() {
+  if (!Object.keys(groupCanvases).length || faceKeys.some(face => !groups[face] || !groupCanvases[groups[face]])) return false
+  try {
+    localStorage.setItem(PROJECT_AUTOSAVE_KEY, JSON.stringify({ ...projectData(), autosavedAt: new Date().toISOString() }))
+    document.querySelector('#save-status').textContent = 'Autosaved locally'
+    return true
+  } catch (error) {
+    console.warn('Project autosave failed:', error)
+    document.querySelector('#save-status').textContent = 'Autosave unavailable'
+    return false
+  }
+}
+
+function scheduleProjectAutosave() {
+  if (autosaveTimer) clearTimeout(autosaveTimer)
+  document.querySelector('#save-status').textContent = 'Saving locally…'
+  autosaveTimer = setTimeout(() => {
+    autosaveTimer = null
+    saveProjectAutosaveNow()
+  }, 300)
+}
+
+function restoreAutosavedProject() {
+  let saved
+  try {
+    const raw = localStorage.getItem(PROJECT_AUTOSAVE_KEY)
+    if (!raw) return false
+    saved = JSON.parse(raw)
+    applyProjectData(saved)
+    document.querySelector('#save-status').textContent = 'Restored autosave'
+    return true
+  } catch (error) {
+    console.warn('Could not restore the local project autosave:', error)
+    document.querySelector('#save-status').textContent = 'Autosave recovery failed'
+    return false
+  }
+}
+
+window.addEventListener('pagehide', () => {
+  if (autosaveTimer) {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = null
+  }
+  saveProjectAutosaveNow()
+})
+
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -951,19 +1068,20 @@ function downloadBlob(blob, filename) {
 }
 document.querySelector('#save-project').addEventListener('click', () => {
   const data = projectData()
+  saveProjectAutosaveNow()
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), (data.name || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.mtexture.json')
-  document.querySelector('#save-status').textContent = 'Project saved'
+  document.querySelector('#save-status').textContent = 'Project exported'
 })
 document.querySelector('#open-project').addEventListener('click', () => document.querySelector('#project-input').click())
 document.querySelector('#project-input').addEventListener('change', async event => {
   const file = event.target.files?.[0]
   if (!file) return
   try {
-    const data = JSON.parse(await file.text())
-    if (data.app !== 'Magicraft Texture Studio' || !sizeOptions.includes(data.resolution) || !data.groups || !data.textures) throw new Error('Not a supported Texture Studio project')
+    const data = validateProjectData(JSON.parse(await file.text()))
     resolution = data.resolution
     document.querySelector('#resolution').value = String(resolution)
-    groups = data.groups
+    groups = { ...data.groups }
+    activeFace = faceKeys.includes(data.activeFace) ? data.activeFace : 'top'
     groupCanvases = {}
     Object.entries(data.textures).forEach(([id, pixels]) => {
       if (!Array.isArray(pixels) || pixels.length !== resolution * resolution * 4) throw new Error('Texture data is incomplete')
@@ -987,6 +1105,7 @@ document.querySelector('#project-input').addEventListener('change', async event 
     const canSyncLoadedAsset = !currentAsset || (currentAsset.kind === 'block' && [...document.querySelector('#game-block-id').options].some(option => option.value === currentAsset.name))
     document.querySelector('#sync-game').disabled = !canSyncLoadedAsset
     document.querySelector('#save-status').textContent = 'Project opened'
+    scheduleProjectAutosave()
   } catch (error) {
     alert('Could not open project: ' + error.message)
   } finally {
@@ -1101,5 +1220,5 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') document.querySelector('#undo').click()
 })
 
-setupTemplate('grass')
+if (!restoreAutosavedProject()) setupTemplate('grass')
 init3D()
