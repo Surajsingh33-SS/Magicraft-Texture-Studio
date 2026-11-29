@@ -264,3 +264,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .door-part-buttons { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
 .door-part-buttons .button { min-width:0; padding-inline:8px; }
 .door-part-switch .small-copy { margin:8px 0 0; line-height:1.45; }
+
+/* Searchable Magicraft game identity picker */
+#game-block-id { height: auto; min-height: 38px; max-height: 150px; padding: 6px 9px; }
+#game-block-id option { padding: 5px 4px; }
+#game-block-id-search { margin-bottom: 7px; }
+#game-block-id-count { margin: 5px 0 0; }
