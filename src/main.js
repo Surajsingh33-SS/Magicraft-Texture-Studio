@@ -2,6 +2,7 @@ import './style.css'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { ASSET_CATALOG, ASSET_CATALOG_VERSION } from './asset-catalog.js'
+import { resolveModelLayout } from './model-layouts.js'
 
 const app = document.querySelector('#app')
 
@@ -381,7 +382,7 @@ function openAssetInEditor(asset) {
     setupSpriteTemplate()
     app.classList.add('sprite-mode')
   }
-  currentAsset = { ...asset }
+  currentAsset = { ...asset, modelLayoutId: resolveModelLayout(asset).id }
   setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
   document.querySelector('#preview-title').textContent = asset.kind === 'block' ? '3D block' : '2D sprite'
   const idSelect = document.querySelector('#game-block-id')
@@ -938,7 +939,7 @@ function projectData() {
     const data = groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution).data
     textures[id] = Array.from(data)
   })
-  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, groups, textures, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, custom: Boolean(currentAsset.custom) } : null }
+  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, groups, textures, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, modelLayoutId: resolveModelLayout(currentAsset).id, custom: Boolean(currentAsset.custom) } : null }
 }
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
@@ -975,6 +976,7 @@ document.querySelector('#project-input').addEventListener('change', async event 
     document.querySelector('#block-name').value = data.name || 'Untitled Asset'
     document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
     currentAsset = data.asset || null
+    if (currentAsset) currentAsset.modelLayoutId = resolveModelLayout(currentAsset).id
     const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
     previewMode = isSpriteAsset ? 'sprite' : 'block'
     app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
