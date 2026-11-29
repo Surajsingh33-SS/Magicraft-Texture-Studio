@@ -608,6 +608,7 @@ function setupDoorParts() {
   groups = { ...doorParts.lower.groups }
   groupCanvases = { ...doorParts.lower.groupCanvases }
   renderDoorPartControls()
+  renderAll()
 }
 function renderDoorPartControls() {
   const control = document.querySelector('#door-part-switch')
@@ -1358,31 +1359,7 @@ document.querySelector('#project-input').addEventListener('change', async event 
   if (!file) return
   try {
     const data = validateProjectData(JSON.parse(await file.text()))
-    resolution = data.resolution
-    document.querySelector('#resolution').value = String(resolution)
-    groups = { ...data.groups }
-    activeFace = faceKeys.includes(data.activeFace) ? data.activeFace : 'top'
-    groupCanvases = {}
-    Object.entries(data.textures).forEach(([id, pixels]) => {
-      if (!Array.isArray(pixels) || pixels.length !== resolution * resolution * 4) throw new Error('Texture data is incomplete')
-      const canvas = makeCanvas(resolution)
-      const image = new ImageData(new Uint8ClampedArray(pixels), resolution, resolution)
-      canvas.getContext('2d').putImageData(image, 0, 0)
-      groupCanvases[id] = canvas
-    })
-    if (!faceKeys.every(face => groups[face] && groupCanvases[groups[face]])) throw new Error('Project is missing one or more faces')
-    document.querySelector('#block-name').value = data.name || 'Untitled Asset'
-    document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
-    currentAsset = data.asset || null
-    if (currentAsset) currentAsset.modelLayoutId = resolveModelLayout(currentAsset).id
-    const isSpriteAsset = currentAsset && currentAsset.kind !== 'block' && resolveModelLayout(currentAsset).id !== 'boat'
-    previewMode = isSpriteAsset ? 'sprite' : 'block'
-    app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
-    history = []
-    renderAll()
-    setPreviewMode(previewMode)
-    document.querySelector('#preview-title').textContent = isSpriteAsset ? '2D sprite' : '3D block'
-    updateSyncAvailability(currentAsset, true)
+    applyProjectData(data)
     document.querySelector('#save-status').textContent = 'Project opened'
     scheduleProjectAutosave()
   } catch (error) {
