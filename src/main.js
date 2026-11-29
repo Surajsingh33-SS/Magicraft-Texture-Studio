@@ -367,7 +367,7 @@ function setPreviewMode(mode) {
   cube.geometry.dispose()
   cube.geometry = mode === 'sprite'
     ? new THREE.PlaneGeometry(2, 2)
-    : createModelGeometry(THREE, resolveModelLayout(currentAsset).id)
+    : createModelGeometry(THREE, resolveModelLayout(currentAsset).id, currentAsset)
   materials.forEach(material => { material.side = mode === 'sprite' ? THREE.DoubleSide : THREE.FrontSide })
   cube.material = mode === 'sprite' ? materials[0] : materials
 }
@@ -1317,7 +1317,7 @@ function init3D() {
       texture.colorSpace = THREE.SRGBColorSpace
       return new THREE.MeshStandardMaterial({ map: texture, color: 0x252a33, roughness: 1, metalness: 0, transparent: false, alphaTest: 0.5 })
     })
-    cube = new THREE.Mesh(createModelGeometry(THREE, resolveModelLayout(currentAsset).id), materials)
+    cube = new THREE.Mesh(createModelGeometry(THREE, resolveModelLayout(currentAsset).id, currentAsset), materials)
     scene.add(cube)
     updatePreviewTextures()
     if (previewMode === 'sprite') setPreviewMode('sprite')
