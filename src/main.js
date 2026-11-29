@@ -1,6 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { ASSET_CATALOG, ASSET_CATALOG_VERSION } from './asset-catalog.js'
 
 const app = document.querySelector('#app')
 
@@ -12,6 +13,7 @@ app.innerHTML = `
     </a>
     <div class="project-name"><span class="status-dot"></span><span id="project-title">Untitled Block</span><span class="saved-label" id="save-status">Local project</span></div>
     <div class="top-actions">
+      <button class="button button-quiet" id="open-library">Asset library</button>
       <button class="button button-quiet" id="open-project">Open</button>
       <button class="button button-quiet" id="save-project">Save project</button>
       <button class="button button-primary" id="sync-game">Sync to Magicraft</button>
@@ -19,12 +21,57 @@ app.innerHTML = `
     </div>
   </header>
 
+  <div class="asset-library-modal" id="asset-library-modal" aria-hidden="true">
+    <section class="asset-library-window" role="dialog" aria-modal="true" aria-labelledby="asset-library-title">
+      <header class="asset-library-header">
+        <div><span class="eyebrow">JAVA EDITION · VERSION ${ASSET_CATALOG_VERSION}</span><h2 id="asset-library-title">Asset Library</h2><p>Browse built-in assets or add your own.</p></div>
+        <button class="icon-button" id="close-library" type="button" aria-label="Close asset library">×</button>
+      </header>
+      <div class="asset-library-controls">
+        <input class="text-input" id="asset-search" type="search" placeholder="Search assets by name or ID…" />
+        <select class="select-input" id="asset-kind-filter" aria-label="Filter by asset type">
+          <option value="all">All asset types</option><option value="block">Blocks</option><option value="plant">Plants</option><option value="item">Items</option>
+        </select>
+        <select class="select-input" id="asset-category-filter" aria-label="Filter by category"><option value="all">All categories</option></select>
+        <button class="button button-primary" id="add-custom-asset" type="button">＋ Add custom asset</button>
+      </div>
+      <div class="asset-library-count" id="asset-library-count"></div>
+      <div class="asset-library-grid" id="asset-library-grid"></div>
+      <footer class="asset-library-footer">
+        <span>Metadata catalogue · Original textures are created in the editor</span>
+        <button class="button button-outline" id="library-load-more" type="button">Load more</button>
+      </footer>
+    </section>
+  </div>
+
+  <div class="custom-asset-modal" id="custom-asset-modal" aria-hidden="true">
+    <section class="custom-asset-window" role="dialog" aria-modal="true" aria-labelledby="custom-asset-title">
+      <header class="asset-library-header">
+        <div><span class="eyebrow">YOUR LIBRARY</span><h2 id="custom-asset-title">Add custom asset</h2><p>Create a new entry to edit from scratch.</p></div>
+        <button class="icon-button" id="close-custom-asset" type="button" aria-label="Close">×</button>
+      </header>
+      <form id="custom-asset-form">
+        <label class="field-label" for="custom-asset-name">Asset name</label>
+        <input class="text-input" id="custom-asset-name" maxlength="60" required placeholder="e.g. Crystal Moss" />
+        <label class="field-label" for="custom-asset-kind">Asset type</label>
+        <select class="select-input" id="custom-asset-kind"><option value="block">Block · six-face texture</option><option value="plant">Plant · sprite texture</option><option value="item">Item · sprite texture</option></select>
+        <label class="field-label" for="custom-asset-category">Category</label>
+        <input class="text-input" id="custom-asset-category" maxlength="40" value="Custom Assets" required />
+        <p class="muted small-copy">A unique ID will be generated from the name. You can edit the texture after creating the entry.</p>
+        <div class="custom-asset-actions">
+          <button class="button button-quiet" id="cancel-custom-asset" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Create asset</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
   <main class="workspace">
     <aside class="left-panel panel">
       <div class="panel-heading"><div><span class="eyebrow">WORKSPACE</span><h2>Block setup</h2></div><span class="panel-icon">▦</span></div>
-      <label class="field-label" for="block-name">Block name</label>
+      <label class="field-label" for="block-name">Asset name</label>
       <input class="text-input" id="block-name" value="Grass Block" maxlength="40" />
-      <label class="field-label" for="game-block-id">Magicraft block identity</label>
+      <label class="field-label" id="game-block-id-label" for="game-block-id">Magicraft block identity</label>
       <select class="select-input" id="game-block-id">
         <option value="grass">Grass</option><option value="dirt">Dirt</option><option value="stone">Stone</option>
         <option value="oak_log">Oak Log</option><option value="leaf">Leaves</option><option value="oak_planks">Oak Planks</option>
@@ -47,14 +94,14 @@ app.innerHTML = `
         <option value="blank">Blank block</option>
       </select>
       <div class="section-divider"></div>
-      <div class="section-title-row"><span class="eyebrow">SIX FACES</span><span class="tiny-count">06 / 06</span></div>
-      <p class="muted small-copy">Choose a face to edit. Faces in the same group share one texture.</p>
+      <div class="section-title-row" id="six-faces-heading"><span class="eyebrow">SIX FACES</span><span class="tiny-count">06 / 06</span></div>
+      <p class="muted small-copy" id="six-faces-description">Choose a face to edit. Faces in the same group share one texture.</p>
       <div class="face-list" id="face-list"></div>
-      <div class="section-divider"></div>
-      <div class="section-title-row"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">GROUP A</span></div>
+      <div class="section-divider" id="faces-divider"></div>
+      <div class="section-title-row" id="texture-group-heading"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">GROUP A</span></div>
       <p class="group-description" id="group-description">This face shares its texture with the other faces in its group.</p>
       <button class="button button-outline full-width" id="split-face">Separate this face</button>
-      <div class="link-row">
+      <div class="link-row" id="link-row">
         <select class="select-input" id="link-target" aria-label="Choose a face to link with"></select>
         <button class="button button-outline" id="link-face">Link</button>
       </div>
@@ -142,6 +189,12 @@ let history = []
 let groups = {}
 let groupCanvases = {}
 let renderer, scene, camera, controls, cube, materials = []
+let currentAsset = null
+let previewMode = 'block'
+let customAssets = loadCustomAssets()
+let filteredAssets = []
+let assetVisibleCount = 120
+const CUSTOM_ASSET_STORAGE_KEY = 'magicraft.texture-studio.custom-assets.v1'
 
 const makeCanvas = (size, color = '#00000000') => {
   const canvas = document.createElement('canvas')
@@ -155,7 +208,165 @@ const makeCanvas = (size, color = '#00000000') => {
   return canvas
 }
 
+
+function loadCustomAssets() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CUSTOM_ASSET_STORAGE_KEY) || '[]')
+    return Array.isArray(saved) ? saved.filter(asset => asset && typeof asset.id === 'string' && typeof asset.name === 'string') : []
+  } catch { return [] }
+}
+function saveCustomAssets() {
+  try { localStorage.setItem(CUSTOM_ASSET_STORAGE_KEY, JSON.stringify(customAssets)) }
+  catch { alert('The custom asset could not be saved in this browser. Check available site storage and try again.') }
+}
+function titleCaseAssetName(name) {
+  return String(name || '').replace(/^custom:/, '').split(/[_\s-]+/).filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join(' ')
+}
+function escapeAssetText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]))
+}
+function assetGlyph(asset) {
+  if (asset.kind === 'plant') return '✿'
+  if (asset.kind === 'item') return '◇'
+  if (asset.category.includes('Wood')) return '▥'
+  if (asset.category.includes('Ore')) return '◆'
+  if (asset.category.includes('Food')) return '●'
+  return '▦'
+}
+function renderAssetLibrary() {
+  const search = document.querySelector('#asset-search').value.trim().toLowerCase()
+  const kind = document.querySelector('#asset-kind-filter').value
+  const categorySelect = document.querySelector('#asset-category-filter')
+  const allAssets = [...ASSET_CATALOG, ...customAssets]
+  const categories = [...new Set(allAssets.map(asset => asset.category || 'Uncategorized'))].sort((a, b) => a.localeCompare(b))
+  const previousCategory = categorySelect.value
+  categorySelect.innerHTML = '<option value="all">All categories</option>' + categories.map(category => '<option value="' + escapeAssetText(category) + '">' + escapeAssetText(category) + '</option>').join('')
+  categorySelect.value = categories.includes(previousCategory) ? previousCategory : 'all'
+  const selectedCategory = categorySelect.value
+  filteredAssets = allAssets.filter(asset => {
+    if (kind !== 'all' && asset.kind !== kind) return false
+    if (selectedCategory !== 'all' && asset.category !== selectedCategory) return false
+    if (!search) return true
+    return asset.name.toLowerCase().includes(search) || asset.id.toLowerCase().includes(search) || (asset.category || '').toLowerCase().includes(search)
+  })
+  const visible = filteredAssets.slice(0, assetVisibleCount)
+  document.querySelector('#asset-library-count').textContent = 'Showing ' + visible.length.toLocaleString() + ' of ' + filteredAssets.length.toLocaleString() + ' matching assets · ' + ASSET_CATALOG.length.toLocaleString() + ' built-in · ' + customAssets.length.toLocaleString() + ' custom'
+  document.querySelector('#asset-library-grid').innerHTML = visible.map(asset => {
+    const label = titleCaseAssetName(asset.name)
+    return '<button type="button" class="asset-card" data-asset-id="' + escapeAssetText(asset.id) + '">' +
+      '<span class="asset-card-icon">' + assetGlyph(asset) + '</span>' +
+      '<strong>' + escapeAssetText(label) + '</strong>' +
+      '<span class="asset-card-category">' + escapeAssetText(asset.category || 'Uncategorized') + '</span>' +
+      '<small>' + escapeAssetText(asset.id) + '</small>' +
+      (asset.custom ? '<span class="asset-card-custom">CUSTOM</span>' : '') +
+      '</button>'
+  }).join('') || '<div class="asset-library-empty">No assets match this search.</div>'
+  document.querySelector('#library-load-more').hidden = visible.length >= filteredAssets.length
+}
+function openAssetLibrary() {
+  assetVisibleCount = 120
+  renderAssetLibrary()
+  const modal = document.querySelector('#asset-library-modal')
+  modal.classList.add('is-open')
+  modal.setAttribute('aria-hidden', 'false')
+}
+function closeAssetLibrary() {
+  const modal = document.querySelector('#asset-library-modal')
+  modal.classList.remove('is-open')
+  modal.setAttribute('aria-hidden', 'true')
+}
+function openCustomAssetForm() {
+  document.querySelector('#custom-asset-modal').classList.add('is-open')
+  document.querySelector('#custom-asset-modal').setAttribute('aria-hidden', 'false')
+  document.querySelector('#custom-asset-name').focus()
+}
+function closeCustomAssetForm() {
+  document.querySelector('#custom-asset-modal').classList.remove('is-open')
+  document.querySelector('#custom-asset-modal').setAttribute('aria-hidden', 'true')
+}
+function setupSpriteTemplate() {
+  groups = Object.fromEntries(faceKeys.map(face => [face, 'sprite']))
+  groupCanvases = { sprite: makeCanvas(resolution) }
+  history = []
+  renderAll()
+}
+function setPreviewMode(mode) {
+  previewMode = mode
+  if (!cube) return
+  cube.geometry.dispose()
+  cube.geometry = mode === 'sprite' ? new THREE.PlaneGeometry(2, 2) : new THREE.BoxGeometry(2, 2, 2)
+  materials.forEach(material => { material.side = mode === 'sprite' ? THREE.DoubleSide : THREE.FrontSide })
+  cube.material = mode === 'sprite' ? materials[0] : materials
+}
+function openAssetInEditor(asset) {
+  currentAsset = { ...asset }
+  const name = titleCaseAssetName(asset.name)
+  document.querySelector('#block-name').value = name
+  document.querySelector('#project-title').textContent = name
+  document.querySelector('#block-type').value = 'blank'
+  if (asset.kind === 'block') {
+    setupTemplate('blank')
+    app.classList.remove('sprite-mode')
+  } else {
+    setupSpriteTemplate()
+    app.classList.add('sprite-mode')
+  }
+  currentAsset = { ...asset }
+  setPreviewMode(asset.kind === 'block' ? 'block' : 'sprite')
+  const idSelect = document.querySelector('#game-block-id')
+  const hasGameMapping = [...idSelect.options].some(option => option.value === asset.name)
+  if (hasGameMapping) idSelect.value = asset.name
+  const syncButton = document.querySelector('#sync-game')
+  const canSync = asset.kind === 'block' && hasGameMapping
+  syncButton.disabled = !canSync
+  syncButton.title = canSync ? '' : 'Magicraft does not support this asset ID yet.'
+  document.querySelector('#save-status').textContent = asset.custom ? 'Custom asset' : 'Java ' + ASSET_CATALOG_VERSION + ' catalogue'
+  closeAssetLibrary()
+}
+document.querySelector('#open-library').addEventListener('click', openAssetLibrary)
+document.querySelector('#close-library').addEventListener('click', closeAssetLibrary)
+document.querySelector('#asset-library-modal').addEventListener('click', event => {
+  if (event.target.id === 'asset-library-modal') closeAssetLibrary()
+})
+document.querySelector('#asset-search').addEventListener('input', () => { assetVisibleCount = 120; renderAssetLibrary() })
+document.querySelector('#asset-kind-filter').addEventListener('change', () => { assetVisibleCount = 120; renderAssetLibrary() })
+document.querySelector('#asset-category-filter').addEventListener('change', () => { assetVisibleCount = 120; renderAssetLibrary() })
+document.querySelector('#library-load-more').addEventListener('click', () => { assetVisibleCount += 120; renderAssetLibrary() })
+document.querySelector('#asset-library-grid').addEventListener('click', event => {
+  const card = event.target.closest('[data-asset-id]')
+  if (!card) return
+  const asset = [...ASSET_CATALOG, ...customAssets].find(entry => entry.id === card.dataset.assetId)
+  if (asset) openAssetInEditor(asset)
+})
+document.querySelector('#add-custom-asset').addEventListener('click', openCustomAssetForm)
+document.querySelector('#close-custom-asset').addEventListener('click', closeCustomAssetForm)
+document.querySelector('#cancel-custom-asset').addEventListener('click', closeCustomAssetForm)
+document.querySelector('#custom-asset-modal').addEventListener('click', event => {
+  if (event.target.id === 'custom-asset-modal') closeCustomAssetForm()
+})
+document.querySelector('#custom-asset-form').addEventListener('submit', event => {
+  event.preventDefault()
+  const displayName = document.querySelector('#custom-asset-name').value.trim()
+  const slug = displayName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+  const kind = document.querySelector('#custom-asset-kind').value
+  const category = document.querySelector('#custom-asset-category').value.trim() || 'Custom Assets'
+  if (!slug) { alert('Enter a name containing letters or numbers.'); return }
+  const id = 'custom:' + slug
+  if ([...ASSET_CATALOG, ...customAssets].some(asset => asset.id === id)) { alert('An asset with this ID already exists. Choose a different name.'); return }
+  const asset = { id, name: slug, kind, category, layout: kind === 'block' ? 'cube6' : 'sprite', custom: true }
+  customAssets.push(asset)
+  saveCustomAssets()
+  document.querySelector('#custom-asset-form').reset()
+  document.querySelector('#custom-asset-category').value = 'Custom Assets'
+  closeCustomAssetForm()
+  renderAssetLibrary()
+  openAssetInEditor(asset)
+})
+
 function setupTemplate(type) {
+  currentAsset = null
+  app.classList.remove('sprite-mode')
+  previewMode = 'block'
   groups = {}
   groupCanvases = {}
   const groupColors = type === 'log'
@@ -413,6 +624,9 @@ document.querySelector('#block-name').addEventListener('input', event => {
 })
 document.querySelector('#block-type').addEventListener('change', event => {
   setupTemplate(event.target.value)
+  document.querySelector('#sync-game').disabled = false
+  document.querySelector('#sync-game').title = ''
+  setPreviewMode('block')
   document.querySelector('#block-name').value = event.target.options[event.target.selectedIndex].text
   document.querySelector('#project-title').textContent = document.querySelector('#block-name').value
 })
@@ -613,7 +827,7 @@ function projectData() {
     const data = groupCanvases[id].getContext('2d').getImageData(0, 0, resolution, resolution).data
     textures[id] = Array.from(data)
   })
-  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, groups, textures }
+  return { app: 'Magicraft Texture Studio', version: 1, name: document.querySelector('#block-name').value, resolution, groups, textures, asset: currentAsset ? { id: currentAsset.id, name: currentAsset.name, kind: currentAsset.kind, category: currentAsset.category, layout: currentAsset.layout, custom: Boolean(currentAsset.custom) } : null }
 }
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
@@ -647,10 +861,15 @@ document.querySelector('#project-input').addEventListener('change', async event 
       groupCanvases[id] = canvas
     })
     if (!faceKeys.every(face => groups[face] && groupCanvases[groups[face]])) throw new Error('Project is missing one or more faces')
-    document.querySelector('#block-name').value = data.name || 'Untitled Block'
-    document.querySelector('#project-title').textContent = data.name || 'Untitled Block'
+    document.querySelector('#block-name').value = data.name || 'Untitled Asset'
+    document.querySelector('#project-title').textContent = data.name || 'Untitled Asset'
+    currentAsset = data.asset || null
+    const isSpriteAsset = currentAsset && currentAsset.kind !== 'block'
+    app.classList.toggle('sprite-mode', Boolean(isSpriteAsset))
     history = []
     renderAll()
+    setPreviewMode(isSpriteAsset ? 'sprite' : 'block')
+    document.querySelector('#sync-game').disabled = Boolean(isSpriteAsset)
     document.querySelector('#save-status').textContent = 'Project opened'
   } catch (error) {
     alert('Could not open project: ' + error.message)
@@ -672,6 +891,7 @@ document.querySelector('#export-all').addEventListener('click', () => {
 
 async function syncToMagicraft() {
   const button = document.querySelector('#sync-game')
+  if (button.disabled || (currentAsset && currentAsset.kind !== 'block')) return
   const status = document.querySelector('#save-status')
   const blockId = document.querySelector('#game-block-id').value
   const blockName = document.querySelector('#block-name').value || blockId
@@ -731,6 +951,7 @@ function init3D() {
     })
     cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), materials)
     scene.add(cube)
+    if (previewMode === 'sprite') setPreviewMode('sprite')
     const resize = () => {
       const width = host.clientWidth
       const height = host.clientHeight
