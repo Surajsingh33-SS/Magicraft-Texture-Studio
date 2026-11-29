@@ -101,13 +101,18 @@ app.innerHTML = `
       <p class="muted small-copy" id="six-faces-description">Choose a face to edit. Link two or more faces to share a texture; up to three color groups are available.</p>
       <div class="face-list" id="face-list"></div>
       <div class="section-divider" id="faces-divider"></div>
-      <div class="section-title-row" id="texture-group-heading"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">GROUP A</span></div>
-      <p class="group-description" id="group-description">This face shares its texture with the other faces in its group.</p>
-      <button class="button button-outline full-width" id="split-face">Separate this face</button>
-      <div class="link-row" id="link-row">
-        <select class="select-input" id="link-target" aria-label="Choose a face to link with"></select>
-        <button class="button button-outline" id="link-face">Link</button>
+      <div class="section-title-row" id="texture-group-heading"><span class="eyebrow">TEXTURE GROUP</span><span class="group-indicator" id="group-indicator">INDEPENDENT</span></div>
+      <p class="group-description" id="group-description">Select multiple faces, then choose a color to group them together.</p>
+      <div class="group-select-tools">
+        <span class="group-selection-count" id="group-selection-count">1 face selected</span>
+        <button class="button button-quiet" id="clear-face-selection" type="button">Clear selection</button>
       </div>
+      <div class="group-color-actions" id="group-color-actions" aria-label="Assign selected faces to a texture group">
+        <button class="group-color-button" data-group-color="red" type="button"><i></i><span>Red group</span></button>
+        <button class="group-color-button" data-group-color="blue" type="button"><i></i><span>Blue group</span></button>
+        <button class="group-color-button" data-group-color="green" type="button"><i></i><span>Green group</span></button>
+      </div>
+      <button class="button button-outline full-width" id="split-face">Separate this face</button>
       <div class="hint-box"><span class="hint-icon">✦</span><p><strong>Texture tip</strong><br />Link any two or more faces to create a color group. Add faces, separate them, or combine groups whenever you like.</p></div>
     </aside>
 
@@ -183,7 +188,7 @@ const faceNames = ['Top', 'Bottom', 'Front', 'Back', 'Left', 'Right']
 const faceKeys = ['top', 'bottom', 'front', 'back', 'left', 'right']
 const sizeOptions = [8, 16, 32, 64, 128]
 let resolution = 16
-let activeFace = 'top'
+let activeFace = 'top'\nlet selectedFaces = new Set(['top'])
 let activeTool = 'pencil'
 let showGrid = true
 let currentColor = '#6fa84a'
@@ -563,15 +568,48 @@ function pushHistory() {
   if (history.length > 40) history.shift()
 }
 
+const GROUP_PALETTE = [
+  { key: 'red', name: 'RED', color: '#e45b5b' },
+  { key: 'blue', name: 'BLUE', color: '#5798ed' },
+  { key: 'green', name: 'GREEN', color: '#48b77a' }
+]
 function sharedGroupColorMap() {
   const sharedGroups = [...new Set(faceKeys.map(face => groups[face]))]
     .filter(id => faceKeys.filter(face => groups[face] === id).length >= 2)
-  const palette = [
-    { name: 'RED', color: '#e45b5b' },
-    { name: 'BLUE', color: '#5798ed' },
-    { name: 'GREEN', color: '#48b77a' }
-  ]
-  return new Map(sharedGroups.slice(0, 3).map((id, index) => [id, palette[index]]))
+  return new Map(sharedGroups.slice(0, 3).map((id, index) => [id, GROUP_PALETTE[index]]))
+}
+function renderGroupActions() {
+  const sharedGroups = [...new Set(faceKeys.map(face => groups[face]))]
+    .filter(id => faceKeys.filter(face => groups[face] === id).length >= 2)
+  const buttons = document.querySelectorAll('[data-group-color]')
+  buttons.forEach((button, index) => {
+    const palette = GROUP_PALETTE[index]
+    const groupId = sharedGroups[index] || ''
+    button.dataset.groupColor = palette.key
+    button.classList.toggle('is-used', Boolean(groupId))
+    button.classList.toggle('is-selected', Boolean(groupId && [...selectedFaces].some(face => groups[face] === groupId)))
+    button.disabled = selectedFaces.size === 0 || (!groupId && sharedGroups.length >= 3)
+    button.querySelector('span').textContent = palette.name + (groupId ? ' · change group' : sharedGroups.length >= 3 ? ' · full' : ' · create')
+  })
+  document.querySelector('#group-selection-count').textContent = selectedFaces.size + (selectedFaces.size === 1 ? ' face selected' : ' faces selected')
+}
+function assignSelectedFacesToGroup(colorKey) {
+  const paletteIndex = GROUP_PALETTE.findIndex(item => item.key === colorKey)
+  if (paletteIndex < 0 || !selectedFaces.size) return
+  const existingGroups = [...new Set(faceKeys.map(face => groups[face]))]
+    .filter(id => faceKeys.filter(face => groups[face] === id).length >= 2)
+  let targetId = existingGroups[paletteIndex]
+  if (!targetId) {
+    if (existingGroups.length >= 3) return
+    targetId = 'group-' + colorKey + '-' + Date.now()
+    const sourceId = groups[activeFace]
+    const canvas = makeCanvas(resolution)
+    canvas.getContext('2d').drawImage(groupCanvases[sourceId], 0, 0)
+    groupCanvases[targetId] = canvas
+  }
+  [...selectedFaces].forEach(face => { groups[face] = targetId })
+  renderAll()
+  scheduleProjectAutosave()
 }
 
 function renderCanvas() {
@@ -597,23 +635,32 @@ function renderCanvas() {
   document.querySelector('#split-face').disabled = members.length === 1
   document.querySelector('#split-face').textContent = members.length === 1 ? 'Already independent' : 'Separate this face'
   renderFaceButtons()
-  renderLinkTargets()
+  renderGroupActions()
 }
 
 function renderFaceButtons() {
   const list = document.querySelector('#face-list')
   list.innerHTML = faceKeys.map(face => {
-    const selected = face === activeFace ? ' selected' : ''
+    const active = face === activeFace ? ' selected' : ''
+    const multi = selectedFaces.has(face) ? ' multi-selected' : ''
     const count = faceKeys.filter(item => groups[item] === groups[face]).length
     const color = sharedGroupColorMap().get(groups[face])
     const glyphStyle = color ? ' style="background:' + color.color + '22;color:' + color.color + ';border:1px solid ' + color.color + '66"' : ''
-    return '<button class="face-item' + selected + '" data-face="' + face + '">' +
+    return '<button class="face-item' + active + multi + '" data-face="' + face + '" type="button" aria-pressed="' + selectedFaces.has(face) + '">' +
       '<span class="face-glyph"' + glyphStyle + '>' + face.charAt(0).toUpperCase() + '</span>' +
       '<span class="face-copy"><strong>' + face.charAt(0).toUpperCase() + face.slice(1) + '</strong><small>' + (count > 1 ? color ? color.name + ' · ' + count + ' faces' : 'Shared · ' + count + ' faces' : 'Independent') + '</small></span>' +
-      '<span class="face-arrow">›</span></button>'
+      '<span class="face-arrow">' + (selectedFaces.has(face) ? '✓' : '＋') + '</span></button>'
   }).join('')
-  list.querySelectorAll('[data-face]').forEach(button => button.addEventListener('click', () => {
-    activeFace = button.dataset.face
+  list.querySelectorAll('[data-face]').forEach(button => button.addEventListener('click', event => {
+    const face = button.dataset.face
+    activeFace = face
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      if (selectedFaces.has(face)) selectedFaces.delete(face)
+      else selectedFaces.add(face)
+    } else {
+      selectedFaces = new Set([face])
+    }
+    if (!selectedFaces.size) selectedFaces.add(face)
     renderCanvas()
     scheduleProjectAutosave()
   }))
@@ -755,23 +802,12 @@ document.querySelector('#split-face').addEventListener('click', () => {
   renderAll()
   scheduleProjectAutosave()
 })
-document.querySelector('#link-face').addEventListener('click', () => {
-  const target = document.querySelector('#link-target').value
-  if (!target) return
-  const activeId = groups[activeFace]
-  const targetId = groups[target]
-  if (activeId === targetId) return
-  const activeSize = faceKeys.filter(face => groups[face] === activeId).length
-  const targetSize = faceKeys.filter(face => groups[face] === targetId).length
-  const sharedCount = new Set(faceKeys.filter(face => faceKeys.filter(other => groups[other] === groups[face]).length >= 2).map(face => groups[face])).size
-  if (activeSize === 1 && targetSize === 1 && sharedCount >= 3) {
-    alert('You can create up to three color groups. Separate a face or merge existing groups before creating another.')
-    return
-  }
-  groups[activeFace] = targetId
-  renderAll()
-  scheduleProjectAutosave()
+document.querySelectorAll('[data-group-color]').forEach(button => button.addEventListener('click', () => assignSelectedFacesToGroup(button.dataset.groupColor)))
+document.querySelector('#clear-face-selection').addEventListener('click', () => {
+  selectedFaces = new Set([activeFace])
+  renderCanvas()
 })
+
 document.querySelector('#resolution').addEventListener('change', event => {
   const next = Number(event.target.value)
   if (!sizeOptions.includes(next) || next === resolution) return
@@ -909,7 +945,7 @@ cropCanvas.addEventListener('pointerdown', event => {
   if (corner) {
     cropDrag = { mode: 'resize', corner, startX: p.x, startY: p.y, original: { ...s } }
   } else if (inside) {
-    cropDrag = { mode: 'photo', startX: p.x, startY: p.y, originalX: cropView.x, originalY: cropView.y }
+    cropDrag = { mode: 'selection', startX: p.x, startY: p.y, originalX: s.x, originalY: s.y }
   } else {
     cropDrag = { mode: 'photo', startX: p.x, startY: p.y, originalX: cropView.x, originalY: cropView.y }
   }
@@ -921,6 +957,10 @@ cropCanvas.addEventListener('pointermove', event => {
   if (d.mode === 'photo') {
     cropView.x = d.originalX + p.x - d.startX
     cropView.y = d.originalY + p.y - d.startY
+    clampPhotoToFrame()
+  } else if (d.mode === 'selection') {
+    cropSelection.x = Math.max(0, Math.min(cropCanvas.width - cropSelection.size, d.originalX + p.x - d.startX))
+    cropSelection.y = Math.max(0, Math.min(cropCanvas.height - cropSelection.size, d.originalY + p.y - d.startY))
     clampPhotoToFrame()
   } else {
     const o = d.original
