@@ -154,30 +154,45 @@ function doorGeometry(THREE) {
 
 function trapdoorGeometry(THREE) {
   const surfaces = [];
-  const bottom = -1, top = -0.625, insetTop = -0.70;
+  const bottom = -1, top = -0.625;
+  const insetTop = -0.70;
+  const insetBottom = bottom + (top - insetTop); // mirror the same recess depth underneath
   const outerEdge = 0.875; // first pixel: straight, level wooden rim
-  const innerEdge = 0.75;  // second pixel: gentler slanted transition
-  // The 16x3 slab keeps its full three-pixel outer thickness.
-  surfaces.push(...boxSurfaces(-1, bottom, -1, 1, top, 1).filter(surface => surface.face !== 'top'));
+  const innerEdge = 0.75;  // second pixel: gentle slanted transition
 
-  // First pixel remains completely straight and level on all four sides.
+  // Keep the outside wall at the full three-pixel thickness.
+  surfaces.push(...boxSurfaces(-1, bottom, -1, 1, top, 1).filter(surface => surface.face !== 'top' && surface.face !== 'bottom'));
+
+  // TOP: first pixel stays straight.
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,-1),p(1,top,-1),p(outerEdge,top,-outerEdge),p(-outerEdge,top,-outerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,-1),p(1,top,1),p(outerEdge,top,outerEdge),p(outerEdge,top,-outerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(1,top,1),p(-1,top,1),p(-outerEdge,top,outerEdge),p(outerEdge,top,outerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-1,top,1),p(-1,top,-1),p(-outerEdge,top,-outerEdge),p(-outerEdge,top,outerEdge)] });
 
-  // Second pixel slopes inward; the centre after it stays flat and solid.
+  // TOP: second pixel slopes inward; the centre remains a solid flat panel.
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-outerEdge,top,-outerEdge),p(outerEdge,top,-outerEdge),p(innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,-innerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(outerEdge,top,-outerEdge),p(outerEdge,top,outerEdge),p(innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,-innerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(outerEdge,top,outerEdge),p(-outerEdge,top,outerEdge),p(-innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,innerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-outerEdge,top,outerEdge),p(-outerEdge,top,-outerEdge),p(-innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,innerEdge)] });
-
-  // Inner side walls keep the recessed centre visibly three-dimensional.
-  surfaces.push({ face: 'front', normal: [0, 0, -1], points: [p(-innerEdge,bottom,-innerEdge),p(innerEdge,bottom,-innerEdge),p(innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,-innerEdge)] });
-  surfaces.push({ face: 'back', normal: [0, 0, 1], points: [p(innerEdge,bottom,innerEdge),p(-innerEdge,bottom,innerEdge),p(-innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,innerEdge)] });
-  surfaces.push({ face: 'left', normal: [-1, 0, 0], points: [p(-innerEdge,bottom,innerEdge),p(-innerEdge,bottom,-innerEdge),p(-innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,innerEdge)] });
-  surfaces.push({ face: 'right', normal: [1, 0, 0], points: [p(innerEdge,bottom,-innerEdge),p(innerEdge,bottom,innerEdge),p(innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,-innerEdge)] });
   surfaces.push({ face: 'top', normal: [0, 1, 0], points: [p(-innerEdge,insetTop,-innerEdge),p(innerEdge,insetTop,-innerEdge),p(innerEdge,insetTop,innerEdge),p(-innerEdge,insetTop,innerEdge)] });
+
+  // BOTTOM mirrors the same construction: straight outer pixel, then a slope.
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(-1,bottom,1),p(1,bottom,1),p(outerEdge,bottom,outerEdge),p(-outerEdge,bottom,outerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(1,bottom,1),p(1,bottom,-1),p(outerEdge,bottom,-outerEdge),p(outerEdge,bottom,outerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(1,bottom,-1),p(-1,bottom,-1),p(-outerEdge,bottom,-outerEdge),p(outerEdge,bottom,-outerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(-1,bottom,-1),p(-1,bottom,1),p(-outerEdge,bottom,outerEdge),p(-outerEdge,bottom,-outerEdge)] });
+
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(-outerEdge,bottom,outerEdge),p(outerEdge,bottom,outerEdge),p(innerEdge,insetBottom,innerEdge),p(-innerEdge,insetBottom,innerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(outerEdge,bottom,outerEdge),p(outerEdge,bottom,-outerEdge),p(innerEdge,insetBottom,-innerEdge),p(innerEdge,insetBottom,innerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(outerEdge,bottom,-outerEdge),p(-outerEdge,bottom,-outerEdge),p(-innerEdge,insetBottom,-innerEdge),p(innerEdge,insetBottom,-innerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(-outerEdge,bottom,-outerEdge),p(-outerEdge,bottom,outerEdge),p(-innerEdge,insetBottom,innerEdge),p(-innerEdge,insetBottom,-innerEdge)] });
+  surfaces.push({ face: 'bottom', normal: [0, -1, 0], points: [p(-innerEdge,insetBottom,innerEdge),p(innerEdge,insetBottom,innerEdge),p(innerEdge,insetBottom,-innerEdge),p(-innerEdge,insetBottom,-innerEdge)] });
+
+  // Four interior walls connect the recessed top and bottom panels.
+  surfaces.push({ face: 'front', normal: [0, 0, -1], points: [p(-innerEdge,insetBottom,-innerEdge),p(innerEdge,insetBottom,-innerEdge),p(innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,-innerEdge)] });
+  surfaces.push({ face: 'back', normal: [0, 0, 1], points: [p(innerEdge,insetBottom,innerEdge),p(-innerEdge,insetBottom,innerEdge),p(-innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,innerEdge)] });
+  surfaces.push({ face: 'left', normal: [-1, 0, 0], points: [p(-innerEdge,insetBottom,innerEdge),p(-innerEdge,insetBottom,-innerEdge),p(-innerEdge,insetTop,-innerEdge),p(-innerEdge,insetTop,innerEdge)] });
+  surfaces.push({ face: 'right', normal: [1, 0, 0], points: [p(innerEdge,insetBottom,-innerEdge),p(innerEdge,insetBottom,innerEdge),p(innerEdge,insetTop,innerEdge),p(innerEdge,insetTop,-innerEdge)] });
   return buildGeometry(THREE, surfaces);
 }
 
