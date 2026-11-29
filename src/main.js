@@ -147,7 +147,7 @@ app.innerHTML = `
       <section class="preview-panel panel">
         <div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h2 id="preview-title">3D block</h2></div><button class="icon-button" id="reset-view" title="Reset camera" aria-label="Reset camera">⟳</button></div>
         <div class="preview-stage" id="preview3d"><div class="preview-loading" id="preview-fallback">Preparing 3D preview…</div></div>
-        <div class="preview-controls"><span><i class="live-dot"></i> LIVE SYNC</span><span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div>
+        <div class="preview-controls"><span><i class="live-dot"></i> LIVE PREVIEW</span><span>DRAG TO ROTATE · SCROLL TO ZOOM</span></div>
       </section>
       <section class="palette-panel panel">
         <div class="panel-heading compact-heading"><div><span class="eyebrow">QUICK PALETTE</span><h2>Material colors</h2></div></div>
