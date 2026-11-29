@@ -569,6 +569,7 @@ function renderFaceButtons() {
   list.querySelectorAll('[data-face]').forEach(button => button.addEventListener('click', () => {
     activeFace = button.dataset.face
     renderCanvas()
+    scheduleProjectAutosave()
   }))
 }
 
