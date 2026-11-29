@@ -782,7 +782,7 @@ function renderAll() {
   captureActiveDoorPart()
   renderCanvas()
   updatePreviewTextures()
-  document.querySelector('#faces-ready').textContent = previewMode === 'sprite' ? '1 / 1' : '6 / 6'
+  document.querySelector('#faces-ready').textContent = previewMode === 'sprite' ? '1 / 1' : isDoorAsset() ? '12 / 12' : '6 / 6'
   document.querySelector('#export-size').textContent = resolution + ' × ' + resolution
 }
 
@@ -916,10 +916,12 @@ document.querySelector('#resolution').addEventListener('change', event => {
     ctx.drawImage(canvases[id], 0, 0, next, next)
     canvases[id] = resized
   })
-  resizeCanvases(groupCanvases)
   if (doorParts) {
     resizeCanvases(doorParts.upper.groupCanvases)
     resizeCanvases(doorParts.lower.groupCanvases)
+    groupCanvases = { ...doorParts[activeDoorPart].groupCanvases }
+  } else {
+    resizeCanvases(groupCanvases)
   }
   resolution = next
   doorPreviewCanvases = {}
@@ -1229,6 +1231,19 @@ function validateProjectData(data) {
       throw new Error('Texture data is incomplete or invalid')
     }
   }
+  if (data.doorParts != null) {
+    for (const part of ['upper', 'lower']) {
+      const source = data.doorParts[part]
+      if (!source || !source.groups || !source.textures) throw new Error('Door project is missing its ' + part + ' half')
+      for (const face of faceKeys) {
+        const id = source.groups[face]
+        if (typeof id !== 'string' || !Array.isArray(source.textures[id]) || source.textures[id].length !== expectedLength ||
+            source.textures[id].some(value => !Number.isInteger(value) || value < 0 || value > 255)) {
+          throw new Error('Door ' + part + ' texture data is incomplete')
+        }
+      }
+    }
+  }
   return data
 }
 
@@ -1369,15 +1384,24 @@ document.querySelector('#project-input').addEventListener('change', async event 
   }
 })
 
-function exportFace(face) {
-  const id = groups[face]
-  groupCanvases[id].toBlob(blob => {
-    if (blob) downloadBlob(blob, (document.querySelector('#block-name').value || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + face + '.png')
+function exportFace(face, part = activeDoorPart) {
+  const source = isDoorAsset() && doorParts ? doorParts[part] : { groups, groupCanvases }
+  const id = source.groups[face]
+  source.groupCanvases[id].toBlob(blob => {
+    if (blob) {
+      const half = isDoorAsset() ? '-' + part : ''
+      downloadBlob(blob, (document.querySelector('#block-name').value || 'block').toLowerCase().replace(/[^a-z0-9]+/g, '-') + half + '-' + face + '.png')
+    }
   }, 'image/png')
 }
 document.querySelector('#export-current').addEventListener('click', () => exportFace(activeFace))
 document.querySelector('#export-all').addEventListener('click', () => {
   if (previewMode === 'sprite') { exportFace('top'); return }
+  if (isDoorAsset() && doorParts) {
+    ;['upper', 'lower'].forEach((part, partIndex) => faceKeys.forEach((face, index) =>
+      setTimeout(() => exportFace(face, part), (partIndex * faceKeys.length + index) * 180)))
+    return
+  }
   faceKeys.forEach((face, index) => setTimeout(() => exportFace(face), index * 180))
 })
 
